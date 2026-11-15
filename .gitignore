@@ -1,13 +1,20 @@
+# Development Secrets
 .env
 .env.*
-pycache/
+
+# Python Bytecode and Cache
+**/__pycache__/
 *.py[cod]
 *$py.class
 *.so
-*.log
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Logs
+*.log
+
+# Python Virtual Environments
 bin/
 lib/
 lib64/
@@ -17,3 +24,15 @@ pyvenv.cfg
 venv/
 .venv/
 env/
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Database (Remove if using a real external DB like PostgreSQL)
+db.sqlite3
+
+# IDEs and Text Editors
+.vscode/
+.idea/
+*.swp
