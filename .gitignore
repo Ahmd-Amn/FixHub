@@ -1,6 +1,7 @@
 # Development Secrets
 .env
 .env.*
+Project requirement plan/
 
 # Python Bytecode and Cache
 **/__pycache__/
