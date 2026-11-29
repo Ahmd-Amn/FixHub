@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Workshop Admin · FixHub</title>
-  <script src="/static/theme.js?v=4"></script>
-  <link rel="stylesheet" href="/static/fixhub.css?v=22">
+  <script src="/static/theme.js?v=5"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=25">
   <link rel="stylesheet" href="/static/customer/home.css">
-  <link rel="stylesheet" href="/static/admin/admin.css?v=17">
-  <script type="module" src="/static/admin/admin.js?v=21"></script>
+  <link rel="stylesheet" href="/static/admin/admin.css?v=19">
+  <script type="module" src="/static/admin/admin.js?v=23"></script>
+  <script type="module" src="/static/navigation.js?v=1"></script>
 </head>
-<body class="portal">
+<body class="portal admin-workspace">
   <a class="skip-link" href="#main">Skip to content</a>
   <aside class="rail admin-rail">
-    <a href="/admin" class="brand"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
-    <details id="admin-menu" class="customer-menu" hidden>
-      <summary class="btn btn-sm btn-outline-secondary">Menu</summary>
+    <a href="/admin/overview" class="brand" aria-label="FixHub admin overview"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
+    <div id="admin-menu" class="workspace-navigation" hidden>
       <nav id="admin-nav" class="customer-nav" aria-label="Workshop Admin">
         <div class="nav-group" role="group" aria-label="Workshop">
           <p class="nav-group-label" aria-hidden="true">Workshop</p>
@@ -35,7 +35,7 @@
           <a href="/admin/workshop-contact">Workshop contact</a>
         </div>
       </nav>
-    </details>
+    </div>
   </aside>
   <main class="workspace" id="main" tabindex="-1">
     <header class="topbar">

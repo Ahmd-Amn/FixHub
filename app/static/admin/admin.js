@@ -15,7 +15,7 @@ const pages = {
   inventory: ["Inventory", "Manage spare part listings and available stock.", inventory],
   "stock-history": ["Stock history", "Review changes to spare part stock.", stockHistory],
   orders: ["Orders", "Prepare and complete orders once payment is confirmed.", orders],
-  payments: ["Payments", "Review Stripe sandbox payments and their confirmation status.", payments],
+  payments: ["Payments", "Review Billplz sandbox payments and their confirmation status.", payments],
   notifications: ["Notifications", "Choose when the workshop receives Telegram repair reminders.", notificationSettings],
 };
 let loadVersion = 0;
@@ -68,7 +68,6 @@ function notice(text, kind = "danger") {
 }
 
 function signOut(text = "") {
-  $("admin-menu").open = false;
   loadVersion += 1;
   token = null;
   repairFilters.vehicle = repairFilters.date = "";

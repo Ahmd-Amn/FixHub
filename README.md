@@ -6,7 +6,7 @@ FixHub is a web app for automotive workshops. Customers can book appointments, t
 
 - Request a workshop appointment and check the workshop’s response.
 - Follow a vehicle’s repair status, read workshop notes, and see when it is ready for collection.
-- Browse spare parts, place orders, and track payments. Checkout runs in the Stripe sandbox.
+- Browse spare parts, place orders, and track payments. Checkout runs in the Billplz sandbox.
 - Contact the workshop using its configured phone, WhatsApp, Instagram, Facebook, or website links.
 
 ## Workshop admin

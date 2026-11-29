@@ -254,7 +254,7 @@ function showProfile(user) {
 async function checkout(orderId) {
   const result = await api("/payments/create-checkout-session", { order_id: orderId });
   const url = new URL(result.checkout_url);
-  if (url.origin !== "https://checkout.stripe.com") throw new Error("Unexpected checkout address.");
+  if (url.origin !== "https://www.billplz-sandbox.com") throw new Error("Unexpected checkout address.");
   sessionStorage.setItem("fixhub.checkout-order", String(orderId));
   location.assign(url.href);
 }
@@ -416,6 +416,37 @@ function showShop(user, allParts) {
   catalogRegion.append(resultCount, catalog);
   content.append(filter, floatingFilter("Filter shop", filter), catalogRegion, partDialog);
 
+  let cartFlight;
+  function flyToCart(card) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const target = [...document.querySelectorAll(".rail .customer-cart-link")]
+      .map((link) => link.getBoundingClientRect())
+      .find(({ width, height, top, bottom }) => width && height && top >= 0 && bottom <= innerHeight);
+    if (!target) return;
+
+    cartFlight?.cancel();
+    const { left, top, width, height } = card.getBoundingClientRect();
+    const diameter = Math.min(width, height);
+    const circle = `inset(${(height - diameter) / 2}px ${(width - diameter) / 2}px round ${diameter / 2}px)`;
+    const x = target.left + target.width / 2 - left - width / 2;
+    const y = target.top + target.height / 2 - top - height / 2;
+    const copy = card.cloneNode(true);
+    copy.inert = true;
+    copy.setAttribute("aria-hidden", "true");
+    copy.dataset.cartFlight = "";
+    Object.assign(copy.style, {
+      position: "fixed", zIndex: "8", pointerEvents: "none", overflow: "hidden",
+      left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
+    });
+    document.body.append(copy);
+    cartFlight = copy.animate([
+      { clipPath: "inset(0px 0px round 12px)", transform: "translate(0, 0) scale(1)", opacity: 1 },
+      { clipPath: circle, transform: "translate(0, 0) scale(.48)", opacity: 1, offset: .32 },
+      { clipPath: circle, transform: `translate(${x}px, ${y}px) scale(${16 / diameter})`, opacity: 0 },
+    ], { duration: 480, easing: "ease-in-out" });
+    cartFlight.onfinish = cartFlight.oncancel = () => copy.remove();
+  }
+
   function renderCatalog() {
     const query = search.value.trim().toLowerCase();
     const parts = allParts.filter((part) => part.name.toLowerCase().includes(query) &&
@@ -450,16 +481,33 @@ function showShop(user, allParts) {
       const purchase = node("div", "", "part-purchase");
       const price = node("div", "", "order-price-row part-price");
       price.append(node("strong", money.format(part.price), "order-price"), status(part.availability_status));
+      let resetLabel;
+      function showAddLabel(label) {
+        add.textContent = label;
+        add.setAttribute("aria-label", `${label}: ${part.name}`);
+      }
       const add = button(part.stock_quantity === 0 ? "Unavailable" : "Add to cart", () => {
-        const quantity = (cart.get(part.id) || 0) + 1;
+        clearTimeout(resetLabel);
+        showAddLabel("Add to cart");
+        const previousQuantity = cart.get(part.id);
+        const quantity = (previousQuantity ?? 0) + 1;
         if (quantity > part.stock_quantity) throw new Error("The cart already contains all available units of this part.");
         if (!cart.has(part.id) && cart.size >= 100) throw new Error("The cart supports up to 100 different parts.");
         cart.set(part.id, quantity);
-        save();
+        try {
+          save();
+        } catch (error) {
+          if (previousQuantity === undefined) cart.delete(part.id);
+          else cart.set(part.id, previousQuantity);
+          throw error;
+        }
         message(`${part.name} added to your cart.`, "success");
+        showAddLabel("Added to cart");
+        resetLabel = setTimeout(() => showAddLabel("Add to cart"), 1000);
+        flyToCart(card);
       });
       add.disabled = part.stock_quantity === 0;
-      if (part.stock_quantity) add.setAttribute("aria-label", `Add ${part.name} to cart`);
+      if (part.stock_quantity) showAddLabel("Add to cart");
       purchase.append(price, add);
       card.append(purchase);
       catalog.append(card);
@@ -618,7 +666,7 @@ function orderCard(order, selected = false) {
   const total = node("p", "", "order-price-row order-total");
   total.append(node("strong", "Order total"), node("strong", money.format(order.total_price), "order-price"));
   const actions = node("div", "", "actions order-actions");
-  if (canCheckout(order)) actions.append(button("Pay with Stripe sandbox", () => checkout(order.id), "btn-primary", "Opening checkout…"));
+  if (canCheckout(order)) actions.append(button("Pay with Billplz sandbox", () => checkout(order.id), "btn-primary", "Opening checkout…"));
   if (order.order_status === "pending") {
     const edit = button("Edit order", () => editOrder(order, card), "btn-outline-primary");
     edit.dataset.editOrder = "";
@@ -784,12 +832,12 @@ function paymentCard(order, payment, returned = false) {
 }
 
 async function checkPayment(orderId) {
-  message("Checking payment with Stripe…", "info");
+  message("Checking payment with Billplz…", "info");
   notice.prepend(paymentSpinner());
   const payment = await api(`/payments/${orderId}/confirm`, {});
   if (payment.status === "paid") message("Payment complete. Your order is paid.", "success");
   else if (payment.status === "cancelled") message("Payment was cancelled.", "warning");
-  else message("Stripe has not confirmed the payment yet. You can check again shortly.", "info");
+  else message("Billplz has not confirmed the payment yet. You can check again shortly.", "info");
   return payment;
 }
 

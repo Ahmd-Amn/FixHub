@@ -1,11 +1,15 @@
+import hashlib
+import hmac
 import os
+import re
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-import stripe
+import requests
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ForeignKey, String, select, update
@@ -19,7 +23,7 @@ from app.routers.inventory import SparePart
 from app.routers.orders import Identifier, Order, id_type, locked_order_items
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
-CURRENCY = "myr"
+BILLPLZ_HOST = "https://www.billplz-sandbox.com"
 WORKSHOP_TIME = ZoneInfo("Asia/Kuala_Lumpur")
 
 
@@ -29,6 +33,8 @@ class Payment(Base):
     order_id: Mapped[int] = mapped_column(id_type, ForeignKey("orders.id"), primary_key=True)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     stripe_session_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    billplz_bill_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    billplz_collection_id: Mapped[str | None] = mapped_column(String(255))
     checkout_url: Mapped[str | None] = mapped_column(String(2048))
     idempotency_key: Mapped[str] = mapped_column(String(36), unique=True)
     return_base_url: Mapped[str] = mapped_column(String(512))
@@ -66,11 +72,64 @@ def change_stock(db: Db, items, *, release: bool):
             raise HTTPException(409, "An order item is no longer available in the requested quantity")
 
 
+def billplz_config():
+    key = os.getenv("BILLPLZ_API_KEY", "").strip()
+    collection = os.getenv("BILLPLZ_COLLECTION_ID", "").strip()
+    signature_key = os.getenv("BILLPLZ_X_SIGNATURE_KEY", "").strip()
+    if not all((key, collection, signature_key)):
+        raise HTTPException(503, "Billplz sandbox credentials and collection are required")
+    return key, collection, signature_key
+
+
+def billplz_request(method, path, data=None):
+    key, _, _ = billplz_config()
+    try:
+        response = requests.request(method, f"{BILLPLZ_HOST}/api/v3/{path}",
+                                    auth=(key, ""), data=data, timeout=(5, 20),
+                                    allow_redirects=False)
+        response.raise_for_status()
+        result = response.json()
+    except (requests.RequestException, ValueError):
+        raise HTTPException(502, "Could not reach Billplz sandbox. Check payment status before retrying.") from None
+    if not isinstance(result, dict):
+        raise HTTPException(502, "Billplz returned an unexpected response")
+    return result
+
+
+def validate_bill(bill, order, payment):
+    if (not isinstance(bill.get("id"), str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,255}", bill["id"])
+            or payment.billplz_bill_id not in (None, bill["id"])
+            or bill.get("collection_id") != payment.billplz_collection_id
+            or str(bill.get("amount")) != str(int(order.total_price * 100))):
+        raise HTTPException(400, "Billplz bill does not match the order")
+
+
+def apply_bill(db, order, payment, bill):
+    validate_bill(bill, order, payment)
+    if payment.status != "pending":
+        return
+    payment.billplz_bill_id = bill["id"]
+    if bill.get("paid") in (True, "true") and bill.get("state") == "paid":
+        if str(bill.get("paid_amount")) != str(int(order.total_price * 100)):
+            raise HTTPException(400, "Billplz paid amount does not match the order")
+        try:
+            paid_at = datetime.strptime(bill["paid_at"], "%Y-%m-%d %H:%M:%S %z")
+        except (KeyError, ValueError, TypeError):
+            raise HTTPException(400, "Billplz payment time is invalid") from None
+        payment.status = order.order_status = "paid"
+        payment.paid_at = paid_at.astimezone(timezone.utc).replace(tzinfo=None)
+    elif bill.get("paid") in (False, "false") and bill.get("state") == "deleted":
+        change_stock(db, order.items, release=True)
+        payment.status = order.order_status = "cancelled"
+    elif bill.get("paid") not in (False, "false") or bill.get("state") != "due":
+        raise HTTPException(400, "Unexpected Billplz payment status")
+    db.commit()
+
+
 @router.post("/create-checkout-session")
 def create_checkout(data: CheckoutInput, db: Db, user: Customer):
-    key = os.getenv("STRIPE_SECRET_KEY", "")
-    if not key.startswith("sk_test_") or not os.getenv("STRIPE_WEBHOOK_SECRET", "").startswith("whsec_"):
-        raise HTTPException(503, "Stripe sandbox key and webhook secret are required")
+    _, collection, _ = billplz_config()
     order = db.scalar(select(Order).where(Order.id == data.order_id,
                                           Order.customer_id == user.id).with_for_update())
     if order is None:
@@ -78,106 +137,75 @@ def create_checkout(data: CheckoutInput, db: Db, user: Customer):
     if order.order_status != "pending" or order.total_price <= 0:
         raise HTTPException(409, "Order cannot be paid")
     payment = db.get(Payment, order.id, with_for_update=True)
-    if payment and payment.checkout_url:
-        return {"checkout_url": payment.checkout_url}
-    items = locked_order_items(db, order.id)
-    if payment is None:
-        return_base = os.getenv("FRONTEND_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
-        if len(return_base) > 512 or not return_base.startswith(("https://", "http://")):
-            raise HTTPException(503, "Invalid Checkout return URL configuration")
-        change_stock(db, items, release=False)
-        payment = Payment(order_id=order.id, return_base_url=return_base, created_at=utc_now(),
-                          idempotency_key=str(uuid4()))
-        db.add(payment)
-    # shortcut: keep uncertain reservations for manual reconciliation after the safe retry window.
-    if utc_now() - payment.created_at >= timedelta(hours=23):
-        raise HTTPException(409, "Checkout requires reconciliation")
-    order_id = order.id
-    idempotency_key = payment.idempotency_key
-    return_base = payment.return_base_url
+    if payment:
+        if payment.stripe_session_id:
+            raise HTTPException(409, "This order has an existing Stripe checkout. Contact the workshop to reconcile it.")
+        if payment.status != "pending":
+            raise HTTPException(409, "Checkout has already ended")
+        if payment.billplz_bill_id and payment.checkout_url:
+            return {"checkout_url": payment.checkout_url}
+        # Bill creation has no documented idempotency guarantee. Never retry an uncertain POST.
+        raise HTTPException(409, "Checkout needs reconciliation. Contact the workshop before trying another payment.")
+
+    return_base = os.getenv("FRONTEND_BASE_URL", "").rstrip("/")
+    parsed = urlsplit(return_base)
+    if (len(return_base) > 512 or parsed.scheme != "https" or not parsed.hostname
+            or parsed.username or parsed.password or parsed.query or parsed.fragment):
+        raise HTTPException(503, "FRONTEND_BASE_URL must be your public HTTPS FixHub address")
+    change_stock(db, locked_order_items(db, order.id), release=False)
+    payment = Payment(order_id=order.id, return_base_url=return_base, created_at=utc_now(),
+                      idempotency_key=str(uuid4()), billplz_collection_id=collection)
+    db.add(payment)
+    order_id, checkout_key = order.id, payment.idempotency_key
     params = {
-        "mode": "payment",
-        "allowed_payment_method_types": ["card"],
-        "success_url": f"{return_base}/?checkout=returned",
-        "cancel_url": f"{return_base}/?checkout=cancelled",
-        "metadata": {"fixhub_order_id": str(order_id), "fixhub_checkout_key": idempotency_key},
-        "line_items": [{
-            "quantity": item.quantity,
-            "price_data": {"currency": CURRENCY, "unit_amount": int(item.price * 100),
-                           "product_data": {"name": item.name}},
-        } for item in items],
+        "collection_id": collection, "email": user.email, "name": user.name,
+        "amount": int(order.total_price * 100), "description": f"FixHub order #{order.id}",
+        "callback_url": f"{return_base}/api/payments/billplz-callback?checkout_key={checkout_key}",
+        "redirect_url": f"{return_base}/customer/payments?order={order.id}&checkout=returned",
+        "reference_2_label": "FixHub order", "reference_2": str(order.id),
     }
     db.commit()
-    try:
-        session = stripe.StripeClient(key, max_network_retries=1).v1.checkout.sessions.create(
-            params, options={"idempotency_key": idempotency_key}
-        )
-    except stripe.StripeError:
-        raise HTTPException(502, "Stripe Checkout is unavailable. Retry this order.") from None
+    bill = billplz_request("POST", "bills", params)
     order = db.get(Order, order_id, with_for_update=True, populate_existing=True)
     payment = db.get(Payment, order_id, with_for_update=True, populate_existing=True)
-    if order.order_status != "pending" or payment.status != "pending":
-        raise HTTPException(409, "Checkout has already ended")
-    if payment.stripe_session_id not in (None, session.id) or not session.url:
-        raise HTTPException(502, "Stripe returned an unexpected Checkout session")
-    payment.stripe_session_id = session.id
-    payment.checkout_url = session.url
+    validate_bill(bill, order, payment)
+    if bill.get("url") != f"{BILLPLZ_HOST}/bills/{bill['id']}":
+        raise HTTPException(502, "Billplz returned an unexpected checkout address")
+    payment.billplz_bill_id = bill["id"]
+    payment.checkout_url = bill["url"]
     db.commit()
-    return {"checkout_url": session.url}
+    return {"checkout_url": bill["url"]}
 
 
-def apply_event(event):
-    kind = event["type"]
-    if kind not in {"checkout.session.completed", "checkout.session.expired"}:
-        return
-    session = event["data"]["object"]
-    reference = (session.get("metadata") or {}).get("fixhub_order_id")
-    if not isinstance(reference, str) or not reference.isascii() or not reference.isdigit() or len(reference) > 19:
-        return
+def callback_signature(params, key):
+    source = "|".join(sorted((name + value for name, value in params.items()
+                              if name != "x_signature"), key=str.lower))
+    return hmac.new(key.encode(), source.encode(), hashlib.sha256).hexdigest()
+
+
+def apply_callback(checkout_key, bill):
     with SessionLocal() as db:
-        order = db.get(Order, int(reference), with_for_update=True)
-        payment = db.get(Payment, int(reference), with_for_update=True)
-        if order is None or payment is None or payment.status != "pending":
-            return
-        apply_session(db, order, payment, kind, session)
+        reference = db.scalar(select(Payment.order_id).where(Payment.idempotency_key == checkout_key))
+        if reference is None:
+            raise HTTPException(404, "Payment not found")
+        order = db.get(Order, reference, with_for_update=True)
+        payment = db.get(Payment, reference, with_for_update=True)
+        if not payment.billplz_collection_id:
+            raise HTTPException(400, "Payment is not a Billplz checkout")
+        apply_bill(db, order, payment, bill)
 
 
-def apply_session(db: Db, order: Order, payment: Payment, kind: str, session: dict):
-    metadata = session.get("metadata") or {}
-    if (metadata.get("fixhub_checkout_key") != payment.idempotency_key
-            or metadata.get("fixhub_order_id") != str(order.id)
-            or not session.get("id")
-            or payment.stripe_session_id not in (None, session.get("id"))
-            or session.get("mode") != "payment"
-            or session.get("currency") != CURRENCY
-            or session.get("amount_total") != int(order.total_price * 100)):
-        raise HTTPException(400, "Checkout session does not match the order")
-    if kind == "checkout.session.completed" and session.get("payment_status") == "paid":
-        payment.status = order.order_status = "paid"
-        payment.paid_at = utc_now()
-    elif (kind == "checkout.session.expired" and session.get("status") == "expired"
-          and session.get("payment_status") == "unpaid"):
-        change_stock(db, order.items, release=True)
-        payment.status = order.order_status = "cancelled"
-    else:
-        raise HTTPException(400, "Unexpected Checkout payment status")
-    payment.stripe_session_id = session["id"]
-    db.commit()
-
-
-@router.post("/stripe-webhook")
-async def stripe_webhook(request: Request):
-    secret = os.getenv("STRIPE_WEBHOOK_SECRET", "")
-    if not secret.startswith("whsec_"):
-        raise HTTPException(503, "Stripe webhook secret is required")
-    try:
-        event = stripe.Webhook.construct_event(await request.body(),
-                                               request.headers.get("Stripe-Signature", ""), secret).to_dict()
-    except (ValueError, stripe.SignatureVerificationError):
-        raise HTTPException(400, "Invalid Stripe webhook signature or payload") from None
-    if event.get("livemode") is not False:
-        raise HTTPException(400, "Only Stripe sandbox events are accepted")
-    await run_in_threadpool(apply_event, event)
+@router.post("/billplz-callback")
+async def billplz_callback(request: Request):
+    _, _, key = billplz_config()
+    form = await request.form()
+    params = dict(form)
+    if len(params) != len(form.multi_items()) or any(not isinstance(value, str) for value in params.values()):
+        raise HTTPException(400, "Invalid Billplz callback")
+    supplied = params.get("x_signature", "")
+    if not re.fullmatch(r"[a-f0-9]{64}", supplied) or not hmac.compare_digest(callback_signature(params, key), supplied):
+        raise HTTPException(400, "Invalid Billplz callback signature")
+    await run_in_threadpool(apply_callback, request.query_params.get("checkout_key", ""), params)
     return {"received": True}
 
 
@@ -199,26 +227,20 @@ def payment_status(order_id: Identifier, db: Db, user: Customer):
 @router.post("/{order_id}/confirm", response_model=PaymentView)
 def confirm_payment(order_id: Identifier, db: Db, user: Customer):
     payment = payment_status(order_id, db, user)
-    if payment.status != "pending" or not payment.stripe_session_id:
+    if payment.status != "pending":
         return payment
-    key = os.getenv("STRIPE_SECRET_KEY", "")
-    if not key.startswith("sk_test_"):
-        raise HTTPException(503, "Stripe sandbox key is required")
-    session_id = payment.stripe_session_id
+    if payment.stripe_session_id:
+        raise HTTPException(409, "This Stripe payment requires reconciliation by the workshop")
+    if not payment.billplz_bill_id:
+        raise HTTPException(409, "Checkout needs reconciliation by the workshop")
+    bill_id = payment.billplz_bill_id
     db.rollback()
-    try:
-        session = stripe.StripeClient(key, max_network_retries=1).v1.checkout.sessions.retrieve(session_id).to_dict()
-    except stripe.StripeError:
-        raise HTTPException(502, "Could not check Stripe payment status. Try again.") from None
-    if session.get("id") != session_id or session.get("livemode") is not False:
-        raise HTTPException(400, "Stripe returned an unexpected checkout session")
-
+    bill = billplz_request("GET", f"bills/{bill_id}")
     order = db.get(Order, order_id, with_for_update=True)
     payment = db.get(Payment, order_id, with_for_update=True)
     if order is None or payment is None:
         raise HTTPException(404, "Payment not found")
-    if payment.status == "pending" and session.get("status") == "complete" and session.get("payment_status") == "paid":
-        apply_session(db, order, payment, "checkout.session.completed", session)
+    apply_bill(db, order, payment, bill)
     return payment
 
 

@@ -1,6 +1,7 @@
 :root {
   --footer-height: calc(1.75rem + env(safe-area-inset-bottom));
-  scroll-padding-block-end: var(--footer-height);
+  --bottom-bar-height: var(--footer-height);
+  scroll-padding-block-end: var(--bottom-bar-height);
 }
 
 .site-footer {
@@ -17,4 +18,9 @@
   font-size: .75rem;
   line-height: 1.4;
   text-align: center;
+}
+
+@media (max-width: 700px) {
+  :root { --footer-height: 0px; }
+  .site-footer { display: none; }
 }

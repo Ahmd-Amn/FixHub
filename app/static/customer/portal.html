@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Customer Portal · FixHub</title>
-  <script src="/static/theme.js?v=4"></script>
-  <link rel="stylesheet" href="/static/fixhub.css?v=22">
-  <script type="module" src="/static/customer/portal.js?v=12"></script>
+  <script src="/static/theme.js?v=5"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=25">
+  <script type="module" src="/static/customer/portal.js?v=15"></script>
+  <script type="module" src="/static/navigation.js?v=1"></script>
 </head>
 <body class="portal customer-workspace">
   <a class="skip-link" href="#main">Skip to content</a>
   <aside class="rail">
-    <a class="brand" href="/customer"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
+    <a class="brand" href="/customer/dashboard" aria-label="FixHub dashboard"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
     <div class="customer-controls" id="customer-controls" hidden>
-      <details class="customer-menu">
-        <summary class="btn btn-sm btn-outline-secondary">Menu</summary>
+      <div class="workspace-navigation">
         <nav class="customer-nav" aria-label="Customer Portal">
           <div class="nav-group" role="group" aria-label="Workshop">
             <p class="nav-group-label" aria-hidden="true">Workshop</p>
@@ -40,7 +40,7 @@
             </div>
           </div>
         </nav>
-      </details>
+      </div>
       <a class="customer-cart-link" href="/customer/cart" aria-label="Open cart"><span class="cart-link-label">Cart</span></a>
     </div>
   </aside>

@@ -41,12 +41,6 @@
 @media (max-width:480px) {
   #add-part-form .admin-fields, .bulk-part { grid-template-columns:minmax(0,1fr); }
 }
-@media (max-width:460px) {
-  .topbar:has(#inventory-nav:not([hidden])) { display:grid; grid-template-columns:1fr auto; row-gap:10px; }
-  #inventory-nav:not([hidden]) { display:contents; }
-  .inventory-tabs { grid-column:1 / -1; border-bottom:1px solid var(--line); }
-  #add-spare-part { justify-self:start; }
-}
 .admin-fields { display:grid; gap:12px; margin-top:14px; }
 .admin-fields .btn { justify-self:start; }
 .admin-fields .actions .btn { justify-self:auto; }
@@ -161,9 +155,24 @@ a.overview-queue:is(:hover,:focus-visible) { background:var(--green-tint); color
 .overview-stock-count { font-size:1.6rem; font-variant-numeric:tabular-nums; line-height:1; }
 
 @media (max-width:700px) {
-  .topbar { flex-wrap:wrap; }
+  .admin-rail { padding-block:8px; }
+  .admin-workspace .topbar { flex-wrap:wrap; gap:8px; }
   #inventory-nav { flex-basis:100%; flex-wrap:wrap; gap:8px; }
-  .admin-topbar-actions .btn:not(.theme-toggle) { font-size:.8125rem; padding-inline:9px; }
+  .admin-topbar-actions .btn:not(.theme-toggle) { min-height:44px; font-size:.8125rem; padding-inline:10px; }
+  .admin-topbar-actions:has(#admin-export:not([hidden])) { width:100%; justify-content:space-between; }
+  .admin-workspace .content { padding:16px; }
+  #admin-title { margin-bottom:4px; font-size:1.85rem; }
+  #admin-intro { margin-bottom:14px; }
+  #admin-content, .overview-layout, .overview-summary, .overview-lists { gap:12px; }
+  #admin-content .panel { padding:14px; }
+  #admin-content [type="date"], #admin-content [type="time"] { min-width:0; }
+  #admin-content .form-select, #admin-content .admin-fields .btn { min-height:44px; }
+  .admin-key-details { gap:4px 10px; }
+  .admin-photo.home-hero { min-height:0; padding:20px; }
+  .admin-photo h1 { max-width:none; font-size:1.8rem; }
+  .admin-photo p { margin-bottom:0; }
+  .inventory-tabs { flex-wrap:wrap; }
+  .inventory-tabs a, #add-spare-part { min-height:44px; font-size:.8125rem; padding-inline:8px; }
 }
 
 .admin-session-actions { display:flex; align-items:center; gap:6px; }

@@ -1,3 +1,4 @@
+import { addMobileNavigation } from "../navigation.js?v=1";
 import { signOutCustomer, tokenKey } from "./session.js?v=4";
 
 const token = sessionStorage.getItem(tokenKey);
@@ -17,38 +18,46 @@ if (token) {
     .then(async (response) => {
       if (response.ok && (await response.json()).role === "customer") {
         customer = true;
+        const brand = document.querySelector(".home-header .brand");
+        brand.href = "/customer/dashboard";
+        brand.setAttribute("aria-label", "FixHub dashboard");
         signOutButton.hidden = false;
-        const links = [
-          ["Dashboard", "dashboard"], ["Bookings", "bookings"], ["Repairs", "repairs"], ["Shop", "spare-parts"],
-          ["Orders", "orders"], ["Payments", "payments"], ["Profile", "profile"],
+        const groups = [
+          ["Workshop", [["Dashboard", "dashboard"], ["Bookings", "bookings"], ["Repairs", "repairs"]]],
+          ["Shopping", [["Shop", "spare-parts"], ["Orders", "orders"], ["Payments", "payments"]]],
+          ["Account", [["Profile", "profile"]]],
         ];
-        nav.replaceChildren(...links.map(([label, page]) => {
-          const link = document.createElement("a");
-          link.href = `/customer/${page}`;
-          link.textContent = label;
-          if (page !== "spare-parts") return link;
-          const shop = document.createElement("div");
-          shop.className = "customer-shop-nav";
-          shop.append(link, cartLink);
-          return shop;
+        nav.replaceChildren(...groups.map(([name, links]) => {
+          const group = document.createElement("div");
+          group.className = "nav-group";
+          group.setAttribute("role", "group");
+          group.setAttribute("aria-label", name);
+          for (const [label, page] of links) {
+            const link = document.createElement("a");
+            link.href = `/customer/${page}`;
+            link.textContent = label;
+            group.append(link);
+            if (page === "spare-parts") {
+              const shop = document.createElement("div");
+              shop.className = "customer-shop-nav";
+              link.before(shop);
+              shop.append(link, cartLink);
+            }
+          }
+          return group;
         }));
         const actions = document.createElement("div");
         actions.className = "customer-menu-actions";
         actions.append(controls.querySelector(".theme-toggle"), signOutButton);
-        nav.append(actions);
+        nav.lastElementChild.append(actions);
         const portalNav = document.createElement("div");
         portalNav.className = "home-portal-nav";
-        const menu = document.createElement("details");
-        menu.className = "customer-menu";
-        const menuButton = document.createElement("summary");
-        menuButton.className = "btn btn-sm btn-outline-secondary";
-        menuButton.textContent = "Menu";
         const mobileCart = cartLink.cloneNode(true);
         mobileCart.classList.add("home-mobile-cart");
         mobileCart.removeAttribute("data-customer-entry");
         nav.before(portalNav);
-        menu.append(menuButton, nav);
-        portalNav.append(menu, mobileCart);
+        portalNav.append(nav, mobileCart);
+        addMobileNavigation(nav);
       }
     })
     .catch(() => {})
