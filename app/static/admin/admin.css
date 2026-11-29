@@ -190,3 +190,20 @@ a.overview-queue:is(:hover,:focus-visible) { background:var(--green-tint); color
   .admin-photo h1 { font-size:1.6rem; }
   .add-part-header h2 { font-size:1.1rem; }
 }
+
+@media (max-width:480px) {
+  .admin-workspace .content { padding-inline:12px; }
+  #admin-content { grid-template-columns:minmax(0,1fr); }
+  #admin-content .filter-form { display:grid; gap:8px; }
+  #admin-content .filter-form .form-select { margin-top:6px; }
+  #admin-content .actions > .btn { flex:1 1 7.5rem; }
+  .admin-card-heading { align-items:flex-start; gap:6px 10px; }
+  .admin-card-heading h2 { min-width:0; }
+  .admin-card-heading .status-label { white-space:nowrap; }
+  .admin-details summary:not(.btn) { align-content:center; min-height:44px; }
+  .workshop-contact-details { grid-template-columns:minmax(0,1fr); }
+  .workshop-contact-details dt { padding-block:8px 0; border-bottom:0; }
+  .workshop-contact-details dd { padding-block:2px 8px; }
+  .overview-stock-alert { padding:10px 12px; }
+  .sales-value-list { grid-template-columns:minmax(0,1fr); }
+}
