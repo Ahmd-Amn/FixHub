@@ -807,7 +807,9 @@ function paymentCard(order, payment, returned = false) {
   const checkingFirst = returned && payment?.status === "pending";
   if (payment?.status === "pending") {
     const check = button("Check payment status", async () => {
-      const updated = await checkPayment(order.id);
+      message("Checking payment with Billplz…", "info");
+      notice.prepend(paymentSpinner());
+      const updated = await api(`/payments/${order.id}/confirm`, {});
       if (updated.status !== "pending") {
         const replacement = paymentCard(order, updated);
         replacement.tabIndex = -1;
@@ -815,6 +817,7 @@ function paymentCard(order, payment, returned = false) {
         card.replaceWith(replacement);
         if (hasFocus) replacement.focus();
       }
+      showPaymentResult(updated);
     }, checkingFirst ? "btn-primary" : "btn-outline-primary", "Checking payment…");
     actions.append(check);
     if (checkingFirst) requestAnimationFrame(() => { if (check.isConnected) check.click(); });
@@ -831,14 +834,46 @@ function paymentCard(order, payment, returned = false) {
   return card;
 }
 
-async function checkPayment(orderId) {
-  message("Checking payment with Billplz…", "info");
-  notice.prepend(paymentSpinner());
-  const payment = await api(`/payments/${orderId}/confirm`, {});
-  if (payment.status === "paid") message("Payment complete. Your order is paid.", "success");
-  else if (payment.status === "cancelled") message("Payment was cancelled.", "warning");
-  else message("Billplz has not confirmed the payment yet. You can check again shortly.", "info");
-  return payment;
+function showPaymentResult(payment) {
+  const paid = payment.status === "paid";
+  const cancelled = payment.status === "cancelled";
+  if (!paid && !cancelled && !payment.failed_attempt) {
+    message("Billplz has not confirmed the payment yet. You can check again shortly.", "info");
+    return;
+  }
+
+  const title = paid ? "Payment successful" : cancelled ? "Payment cancelled" : "Payment failed";
+  const detail = paid ? "Your order is paid." : cancelled ? "This payment was cancelled."
+    : "You can try again using Continue payment.";
+  message("", "info");
+  const dialog = node("dialog", "", "account-dialog");
+  dialog.setAttribute("aria-labelledby", "payment-result-title");
+  dialog.setAttribute("aria-describedby", "payment-result-detail");
+
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "32");
+  icon.setAttribute("height", "32");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("class", paid ? "text-success mb-2" : "text-danger mb-2");
+  const path = document.createElementNS(icon.namespaceURI, "path");
+  path.setAttribute("d", paid ? "M5 12l4 4L19 6" : "M6 6l12 12M18 6L6 18");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2.5");
+  path.setAttribute("stroke-linecap", "round");
+  icon.append(path);
+
+  const heading = node("h2", title);
+  heading.id = "payment-result-title";
+  const description = node("p", detail);
+  description.id = "payment-result-detail";
+  const close = button("Close", () => dialog.close());
+  close.autofocus = true;
+  dialog.append(icon, heading, description, close);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function showPayments(user, allOrders, payments) {
@@ -855,8 +890,10 @@ function showPayments(user, allOrders, payments) {
   for (const order of orders) {
     const payment = byOrder.get(order.id);
     const matchedReturn = returned && selected === String(order.id);
-    if (matchedReturn && payment?.status === "paid") message("Payment complete. Your order is paid.", "success");
     content.append(paymentCard(order, payment, matchedReturn));
+    if (matchedReturn && (payment?.status === "paid" || payment?.status === "cancelled")) {
+      showPaymentResult(payment);
+    }
   }
 }
 

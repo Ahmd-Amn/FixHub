@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import os
 import re
 from urllib.parse import urlsplit
@@ -25,6 +26,7 @@ from app.routers.orders import Identifier, Order, id_type, locked_order_items
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 BILLPLZ_HOST = "https://www.billplz-sandbox.com"
 WORKSHOP_TIME = ZoneInfo("Asia/Kuala_Lumpur")
+logger = logging.getLogger(__name__)
 
 
 class Payment(Base):
@@ -105,6 +107,16 @@ def validate_bill(bill, order, payment):
         raise HTTPException(400, "Billplz bill does not match the order")
 
 
+def billplz_paid_time(value):
+    try:
+        paid_at = datetime.fromisoformat(value)
+        if paid_at.tzinfo is None:
+            raise ValueError("Missing timezone")
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Billplz payment time is invalid") from None
+    return paid_at.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def apply_bill(db, order, payment, bill):
     validate_bill(bill, order, payment)
     if payment.status != "pending":
@@ -113,12 +125,9 @@ def apply_bill(db, order, payment, bill):
     if bill.get("paid") in (True, "true") and bill.get("state") == "paid":
         if str(bill.get("paid_amount")) != str(int(order.total_price * 100)):
             raise HTTPException(400, "Billplz paid amount does not match the order")
-        try:
-            paid_at = datetime.strptime(bill["paid_at"], "%Y-%m-%d %H:%M:%S %z")
-        except (KeyError, ValueError, TypeError):
-            raise HTTPException(400, "Billplz payment time is invalid") from None
+        paid_at = billplz_paid_time(bill.get("paid_at"))
         payment.status = order.order_status = "paid"
-        payment.paid_at = paid_at.astimezone(timezone.utc).replace(tzinfo=None)
+        payment.paid_at = paid_at
     elif bill.get("paid") in (False, "false") and bill.get("state") == "deleted":
         change_stock(db, order.items, release=True)
         payment.status = order.order_status = "cancelled"
@@ -197,15 +206,21 @@ def apply_callback(checkout_key, bill):
 
 @router.post("/billplz-callback")
 async def billplz_callback(request: Request):
-    _, _, key = billplz_config()
-    form = await request.form()
-    params = dict(form)
-    if len(params) != len(form.multi_items()) or any(not isinstance(value, str) for value in params.values()):
-        raise HTTPException(400, "Invalid Billplz callback")
-    supplied = params.get("x_signature", "")
-    if not re.fullmatch(r"[a-f0-9]{64}", supplied) or not hmac.compare_digest(callback_signature(params, key), supplied):
-        raise HTTPException(400, "Invalid Billplz callback signature")
-    await run_in_threadpool(apply_callback, request.query_params.get("checkout_key", ""), params)
+    try:
+        _, _, key = billplz_config()
+        form = await request.form()
+        params = dict(form)
+        if len(params) != len(form.multi_items()) or any(not isinstance(value, str) for value in params.values()):
+            raise HTTPException(400, "Invalid Billplz callback")
+        supplied = params.get("x_signature", "")
+        if not supplied:
+            raise HTTPException(400, "Billplz callback signature is missing")
+        if not re.fullmatch(r"[a-f0-9]{64}", supplied) or not hmac.compare_digest(callback_signature(params, key), supplied):
+            raise HTTPException(400, "Invalid Billplz callback signature")
+        await run_in_threadpool(apply_callback, request.query_params.get("checkout_key", ""), params)
+    except HTTPException as error:
+        logger.warning("Billplz callback rejected status=%s reason=%s", error.status_code, error.detail)
+        raise
     return {"received": True}
 
 
@@ -224,7 +239,11 @@ def payment_status(order_id: Identifier, db: Db, user: Customer):
     return payment
 
 
-@router.post("/{order_id}/confirm", response_model=PaymentView)
+class PaymentConfirmation(PaymentView):
+    failed_attempt: bool = False
+
+
+@router.post("/{order_id}/confirm", response_model=PaymentConfirmation)
 def confirm_payment(order_id: Identifier, db: Db, user: Customer):
     payment = payment_status(order_id, db, user)
     if payment.status != "pending":
@@ -241,7 +260,19 @@ def confirm_payment(order_id: Identifier, db: Db, user: Customer):
     if order is None or payment is None:
         raise HTTPException(404, "Payment not found")
     apply_bill(db, order, payment, bill)
-    return payment
+    result = PaymentConfirmation.model_validate(payment)
+    if result.status == "pending":
+        try:
+            history = billplz_request("GET", f"bills/{bill_id}/transactions?status=failed")
+        except HTTPException:
+            return result
+        transactions = history.get("transactions")
+        result.failed_attempt = (
+            history.get("bill_id") == bill_id
+            and isinstance(transactions, list)
+            and any(isinstance(item, dict) and item.get("status") == "failed" for item in transactions)
+        )
+    return result
 
 
 @router.get("/admin/list", response_model=list[PaymentView])

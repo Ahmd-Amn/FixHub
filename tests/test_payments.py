@@ -76,6 +76,14 @@ class PaymentTest(unittest.TestCase):
             self.assertEqual(send({"amount": "1"}).status_code, 400)
             self.assertEqual(send({"collection_id": "wrong"}).status_code, 400)
             self.assertEqual(client.post("/api/payments/1/confirm").json()["status"], "pending")
+            request.return_value.json.side_effect = [
+                bill.copy(), {"bill_id": "bill1", "transactions": [{"status": "failed"}]},
+            ]
+            result = client.post("/api/payments/1/confirm").json()
+            self.assertEqual(result["status"], "pending")
+            self.assertTrue(result["failed_attempt"])
+            request.return_value.json.side_effect = lambda: bill.copy()
+
             bill.update(state="deleted")
             for _ in range(2):
                 self.assertEqual(send().status_code, 200)
@@ -87,7 +95,7 @@ class PaymentTest(unittest.TestCase):
             self.assertEqual(client.post(checkout, json={"order_id": 2}).status_code, 200)
             callback = request.call_args.kwargs["data"]["callback_url"]
             bill.update(state="paid", paid=True, paid_amount=1000,
-                        paid_at="2026-11-29 16:30:00 +0800")
+                        paid_at="2026-11-29T16:30:00.000+08:00")
             self.assertEqual(send({"paid_amount": "1"}).status_code, 400)
             self.assertEqual(client.post("/api/payments/2/confirm").json()["status"], "paid")
             for _ in range(2):
@@ -144,3 +152,16 @@ class PaymentTest(unittest.TestCase):
         }
         self.assertEqual(payments.callback_signature(body, "S-s7b4yWpp9h7rrkNM1i3Z_g"),
                          "0fe0a20b8d557eeae570377783d062a3816a9ea80f368860bacfa7ec3ca4d00e")
+
+    def test_billplz_payment_timestamps(self):
+        for value in (
+            "2026-11-29 16:30:00 +0800",
+            "2026-11-29T16:30:00+08:00",
+            "2026-11-29T16:30:00.000+08:00",
+            "2026-11-29T08:30:00Z",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(payments.billplz_paid_time(value).isoformat(), "2026-11-29T08:30:00")
+        for value in (None, "", "invalid", "2026-11-29T16:30:00"):
+            with self.subTest(value=value), self.assertRaises(Exception):
+                payments.billplz_paid_time(value)
