@@ -5,14 +5,17 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "fastapi[standard]>=0.163.1",
     "httpx>=0.28.1",
     "pwdlib[argon2]>=0.4.2",
     "pyjwt>=2.15.1",
     "pymysql>=1.2.4",
     "python-dotenv>=1.2.4",
+    "requests>=2.31.0",
     "sqlalchemy>=2.1.8",
     "stripe>=17.0.0",
+    "xlsxwriter==3.2.9",
 ]
 
 [project.scripts]
