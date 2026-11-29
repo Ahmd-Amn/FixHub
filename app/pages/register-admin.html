@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Create workshop admin · FixHub</title>
+  <script src="/static/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=12">
+  <link rel="stylesheet" href="/static/customer/home.css">
+  <script type="module" src="/static/admin/register-admin.js"></script>
+</head>
+<body>
+  <main class="content">
+    <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
+    <section class="panel auth-panel" aria-labelledby="registration-title">
+      <h1 id="registration-title">Create a workshop admin</h1>
+      <p class="secondary">Give the workshop administrator their own sign-in credentials.</p>
+      <p id="registration-notice" class="alert" role="status" hidden></p>
+      <form id="registration-form" class="account-form">
+        <label>Full name<input name="name" class="form-control" autocomplete="off" maxlength="150" placeholder="e.g. Nur Aisyah" required></label>
+        <label>Email<input name="email" type="email" class="form-control" autocomplete="off" maxlength="255" placeholder="e.g. admin@example.com" required></label>
+        <label>Phone number
+          <span class="input-group phone-field"><span class="input-group-text" id="register-phone-code">+60</span><input name="phone_number" type="tel" class="form-control" autocomplete="tel-national" aria-describedby="register-phone-code" maxlength="30" placeholder="e.g. 12 345 6789" required></span>
+        </label>
+        <label>Username<input name="username" class="form-control" autocomplete="off" maxlength="80" pattern="[A-Za-z0-9_.\-]+" placeholder="e.g. workshop_admin" required></label>
+        <div>
+          <label for="registration-password">Password</label>
+          <div class="password-wrap">
+            <input id="registration-password" name="password" type="password" class="form-control" autocomplete="new-password" minlength="12" maxlength="128" placeholder="At least 12 characters" required>
+            <button id="registration-eye" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false"><span aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <button class="btn btn-primary">Create admin account</button>
+      </form>
+      <div class="account-feedback" id="registration-loading" role="status" hidden>
+        <span class="spinner-border" aria-hidden="true"></span><p>Registering...</p>
+      </div>
+      <a id="registration-login" href="/admin" class="btn btn-outline-secondary" hidden>Open admin sign-in</a>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-type="service">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="service">
+  <meta name="site-kind" content="other">
+  <meta name="theme-color" content="#f5f5ef">
+  <title>FixHub · Workshop bookings</title>
+  <script src="/static/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=12">
+  <link rel="stylesheet" href="/static/customer/home.css?v=3">
+</head>
+<body class="customer-home">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="home-header">
+    <div class="home-wrap home-bar">
+      <a class="brand" href="/customer"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
+      <div class="customer-controls" id="customer-controls">
+        <nav aria-label="Customer homepage" class="home-nav">
+          <a href="#about">About</a>
+          <a href="#contact">Contact</a>
+          <a href="/customer/bookings" data-customer-entry class="btn btn-primary" id="home-account">Log in</a>
+        </nav>
+        <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
+        <button id="sign-out" class="btn btn-sm btn-outline-secondary" type="button" hidden>Sign out</button>
+      </div>
+      <div id="home-nav-loading" class="skeleton-card nav-skeleton" role="status" hidden>
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        <div class="visually-hidden">Loading customer navigation</div>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="home-hero" aria-labelledby="home-title">
+      <img src="/static/customer/workshop.webp" alt="" fetchpriority="high" width="1920" height="850">
+      <div class="home-wrap home-hero-inner">
+        <h1 id="home-title">Book your next workshop visit.</h1>
+        <p>Request a repair appointment and check the workshop’s response from your account.</p>
+        <a href="/customer/bookings" data-customer-entry class="btn home-cta">Book an appointment</a>
+      </div>
+    </section>
+    <div class="home-wrap home-info">
+      <section id="about">
+        <h2>About FixHub</h2>
+        <p>Choose a preferred date and time, tell us what needs attention, and send your request. The workshop will review it before confirming your appointment.</p>
+      </section>
+      <section id="contact">
+        <h2>Contact the workshop</h2>
+        <p>Include any questions about your repair in the booking request. Check your booking for the workshop’s response and notes.</p>
+        <a href="/customer/bookings" data-customer-entry>Open your booking workspace</a>
+      </section>
+    </div>
+  </main>
+  <footer class="home-footer"><div class="home-wrap"><a href="/customer" aria-label="FixHub homepage">FixHub</a><a href="#contact">Contact the workshop</a></div></footer>
+  <dialog id="account-dialog" aria-labelledby="account-title" class="account-dialog">
+    <div class="account-heading">
+      <h2 id="account-title">Sign in to FixHub</h2>
+      <button type="button" class="btn-close" id="account-close" aria-label="Close"></button>
+    </div>
+    <p id="account-error" role="alert" class="alert alert-danger" hidden></p>
+    <form id="account-form" class="account-form">
+      <div id="account-registration" class="account-form" hidden>
+        <label>Full name<input name="name" class="form-control" autocomplete="name" maxlength="150" placeholder="e.g. Nur Aisyah"></label>
+        <label>Email<input name="email" type="email" class="form-control" autocomplete="email" maxlength="255" placeholder="e.g. aisyah@example.com"></label>
+        <label>Phone number
+          <span class="input-group phone-field"><span class="input-group-text" id="register-phone-code">+60</span><input name="phone_number" type="tel" class="form-control" autocomplete="tel-national" aria-describedby="register-phone-code" maxlength="30" placeholder="e.g. 12 345 6789" required disabled></span>
+        </label>
+      </div>
+      <label><span id="account-identifier">Username or email</span><input name="username" class="form-control" autocomplete="username" required maxlength="255" placeholder="e.g. aisyah or aisyah@example.com"></label>
+      <div>
+        <label for="account-password">Password</label>
+        <div class="password-wrap">
+          <input id="account-password" name="password" type="password" class="form-control" autocomplete="current-password" required maxlength="128" placeholder="Enter your password">
+          <button id="password-toggle" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false"><span aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p id="account-register-hint" class="secondary mb-0">Don’t have an account yet? Please register first.</p>
+      <div class="account-actions">
+        <button id="account-submit" class="btn btn-primary">Log in</button>
+        <button id="account-mode" type="button" class="btn btn-link">Create an account</button>
+      </div>
+    </form>
+    <div id="account-loading" class="account-feedback" role="status" tabindex="-1" hidden>
+      <span class="spinner-border" aria-hidden="true"></span>
+      <p id="account-loading-text"></p>
+    </div>
+    <div id="account-success" class="account-feedback" hidden>
+      <p role="status">Done register</p>
+      <button id="account-continue" type="button" class="btn btn-primary">Continue to login</button>
+    </div>
+  </dialog>
+  <script type="module" src="/static/customer/home.js?v=5"></script>
+  <details class="floating-call">
+    <summary class="btn btn-primary call-trigger" aria-label="Contact the workshop">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2z"/>
+      </svg>
+      <span>Contact</span>
+    </summary>
+    <div class="panel call-options">
+      <div class="call-options-header">
+        <h2>Contact the workshop</h2>
+        <button type="button" class="btn btn-sm btn-outline-secondary call-close" hidden>Close</button>
+      </div>
+      <p class="call-status secondary" role="status"></p>
+      <button type="button" class="btn btn-outline-primary call-retry" hidden>Retry</button>
+      <div class="call-links"></div>
+      <noscript>Enable JavaScript to load the workshop’s contact options.</noscript>
+    </div>
+  </details>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workshop Admin · FixHub</title>
+  <script src="/static/theme.js?v=3"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=12">
+  <link rel="stylesheet" href="/static/customer/home.css">
+  <link rel="stylesheet" href="/static/admin/admin.css?v=12">
+  <script type="module" src="/static/admin/admin.js?v=16"></script>
+</head>
+<body class="portal">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="rail">
+    <a href="/admin" class="brand"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
+    <nav id="admin-nav" class="customer-nav" aria-label="Workshop Admin" hidden>
+      <a href="/admin/overview">Overview</a>
+      <a href="/admin/bookings">Bookings</a>
+      <a href="/admin/repairs">Repairs</a>
+      <a href="/admin/inventory">Inventory</a>
+      <a href="/admin/orders">Orders</a>
+      <a href="/admin/payments">Payments</a>
+      <a href="/admin/notifications">Notifications</a>
+      <a href="/admin/workshop-contact">Workshop contact</a>
+    </nav>
+  </aside>
+  <main class="workspace" id="main" tabindex="-1">
+    <header class="topbar">
+      <span>Workshop Admin</span>
+      <div id="inventory-nav" hidden>
+        <nav class="inventory-tabs" aria-label="Inventory">
+          <a href="/admin/inventory">Overview</a>
+          <a href="/admin/inventory/stock-history">Stock history</a>
+        </nav>
+        <button id="add-spare-part" type="button" class="btn btn-sm btn-primary">Add spare part</button>
+      </div>
+      <div class="admin-topbar-actions">
+        <button class="btn btn-primary" id="admin-export" type="button" data-loading-label="Preparing Excel…" hidden>Export Excel</button>
+        <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
+        <button class="btn btn-outline-secondary" id="admin-logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+    <dialog id="admin-confirmation" class="account-dialog" aria-labelledby="admin-confirmation-title" aria-describedby="admin-confirmation-copy">
+      <h2 id="admin-confirmation-title"></h2>
+      <form method="dialog" class="tw:grid tw:gap-4 tw:mt-4">
+        <p id="admin-confirmation-copy"></p>
+        <div class="actions">
+          <button class="btn btn-primary" type="submit" value="confirm">Confirm</button>
+          <button class="btn btn-outline-secondary" type="submit" value="cancel" autofocus>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="add-part-dialog" class="account-dialog" aria-labelledby="add-part-title">
+      <div class="add-part-header">
+        <h2 id="add-part-title">Add spare part</h2>
+        <button id="close-add-part" class="btn btn-sm btn-outline-secondary" type="button">Close</button>
+      </div>
+      <div class="add-part-modes" role="group" aria-label="Listing mode">
+        <button id="single-part-mode" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="true">Single item</button>
+        <button id="bulk-part-mode" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false">Bulk items</button>
+      </div>
+      <div id="add-part-form"></div>
+    </dialog>
+    <div class="content">
+      <div id="admin-notice" class="alert" role="status" hidden></div>
+      <section id="admin-login" class="admin-login" hidden>
+        <div class="admin-photo home-hero">
+          <img src="/static/admin/workshop.webp" alt="" width="933" height="1400">
+          <div><h1>Workshop Admin</h1><p>Sign in to manage workshop requests and sales.</p></div>
+        </div>
+        <div class="panel">
+          <h2>Admin sign-in</h2>
+          <p class="secondary">Use your workshop account.</p>
+          <p id="admin-login-error" class="alert alert-danger" role="alert" hidden></p>
+          <form id="admin-login-form" class="account-form">
+            <label>Username or email<input name="username" class="form-control" autocomplete="username" placeholder="Enter your username or email" required maxlength="255"></label>
+            <div><label for="admin-password">Password</label>
+              <div class="password-wrap">
+                <input id="admin-password" name="password" type="password" class="form-control" autocomplete="current-password" placeholder="Enter your password" required maxlength="128">
+                <button id="admin-eye" type="button" class="password-toggle" aria-label="Show password" aria-pressed="false"><span aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <button class="btn btn-primary">Sign in</button>
+          </form>
+          <div id="admin-login-loading" class="account-feedback" role="status" hidden><span class="spinner-border" aria-hidden="true"></span><p>Logging in...</p></div>
+        </div>
+      </section>
+      <section id="admin-work" aria-labelledby="admin-title" hidden>
+        <h1 id="admin-title"></h1>
+        <p id="admin-intro" class="secondary"></p>
+        <div id="admin-content"></div>
+      </section>
+      <template id="admin-loading">
+        <div role="status" class="skeleton-stack">
+          <span class="visually-hidden">Loading workshop data</span>
+          <div class="panel skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="panel skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+      </template>
+      <div id="admin-startup" aria-live="polite"></div>
+    </div>
+  </main>
+</body>
+</html>

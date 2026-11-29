@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i app/frontend.css -o app/static/fixhub.css --minify"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "bootstrap": "5.3.9",
+    "tailwindcss": "4.3.5"
+  }
+}

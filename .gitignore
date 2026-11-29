@@ -1,7 +1,6 @@
 # Development Secrets
 .env
 .env.*
-Project requirement plan/
 
 # Python Bytecode and Cache
 **/__pycache__/
@@ -37,3 +36,8 @@ db.sqlite3
 .vscode/
 .idea/
 *.swp
+
+
+
+node_modules/
+/uploads/
