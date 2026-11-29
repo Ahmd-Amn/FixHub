@@ -7,9 +7,9 @@
   <meta name="site-kind" content="other">
   <meta name="theme-color" content="#f5f5ef">
   <title>FixHub · Workshop bookings</title>
-  <script src="/static/theme.js?v=3"></script>
-  <link rel="stylesheet" href="/static/fixhub.css?v=12">
-  <link rel="stylesheet" href="/static/customer/home.css?v=3">
+  <script src="/static/theme.js?v=4"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=21">
+  <link rel="stylesheet" href="/static/customer/home.css?v=8">
 </head>
 <body class="customer-home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -20,10 +20,11 @@
         <nav aria-label="Customer homepage" class="home-nav">
           <a href="#about">About</a>
           <a href="#contact">Contact</a>
-          <a href="/customer/bookings" data-customer-entry class="btn btn-primary" id="home-account">Log in</a>
+          <a href="/customer/dashboard" data-customer-entry class="btn btn-primary" id="home-account">Log in</a>
+          <a class="customer-cart-link" href="/customer/cart" data-customer-entry aria-label="Open cart"><span class="cart-link-label">Cart</span></a>
         </nav>
         <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
-        <button id="sign-out" class="btn btn-sm btn-outline-secondary" type="button" hidden>Sign out</button>
+        <button id="sign-out" class="btn btn-sm session-signout" type="button" hidden>Sign out</button>
       </div>
       <div id="home-nav-loading" class="skeleton-card nav-skeleton" role="status" hidden>
         <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -90,7 +91,7 @@
       <button id="account-continue" type="button" class="btn btn-primary">Continue to login</button>
     </div>
   </dialog>
-  <script type="module" src="/static/customer/home.js?v=5"></script>
+  <script type="module" src="/static/customer/home.js?v=9"></script>
   <details class="floating-call">
     <summary class="btn btn-primary call-trigger" aria-label="Contact the workshop">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">

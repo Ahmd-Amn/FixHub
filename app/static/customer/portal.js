@@ -7,10 +7,13 @@ const content = document.getElementById("portal-content");
 const notice = document.getElementById("portal-notice");
 const money = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
 const pages = {
-  repairs: ["Repairs", "Follow the workshop’s progress on your vehicle.", showRepairs],
-  "spare-parts": ["Shop", "Search the catalog and choose parts for your order.", showShop],
-  orders: ["Orders", "Review your previous orders and continue to checkout.", showOrders],
-  payments: ["Payments", "Check the payment status of your orders.", showPayments],
+  dashboard: ["Dashboard", "Check your appointments, repair updates, and orders.", showDashboard,
+    "/bookings/my", "/repairs/my", "/orders/my"],
+  repairs: ["Repairs", "Follow the workshop’s progress on your vehicle.", showRepairs, "/repairs/my"],
+  "spare-parts": ["Shop", "Search the catalog and choose parts for your order.", showShop, "/spare-parts"],
+  cart: ["Cart", "Review your items before placing an order.", showCart, "/spare-parts"],
+  orders: ["Orders", "Review your previous orders and continue to checkout.", showOrders, "/orders/my"],
+  payments: ["Payments", "Check the payment status of your orders.", showPayments, "/orders/my", "/payments/my"],
   profile: ["Profile", "Update your name and sign-in details.", showProfile],
 };
 
@@ -260,8 +263,95 @@ function canCheckout(order) {
   return order.order_status === "pending" && Number(order.total_price) > 0;
 }
 
-async function showRepairs() {
-  const repairs = await api("/repairs/my");
+function repairStatus(value) {
+  const state = status(value);
+  if (value === "completed") state.textContent = "Ready for collection";
+  return state;
+}
+
+function showDashboard(user, bookings, repairs, orders) {
+  const date = new Intl.DateTimeFormat("en-MY", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuala_Lumpur",
+  });
+  const now = Date.now();
+  const upcoming = (bookings ?? []).filter((booking) => booking.booking_status === "approved")
+    .map((booking) => ({ ...booking, start: new Date(`${booking.appointment_date}T${booking.appointment_time}+08:00`) }))
+    .filter((booking) => booking.start.getTime() >= now)
+    .sort((a, b) => a.start - b.start);
+  const pendingBookings = (bookings ?? []).filter((booking) => booking.booking_status === "pending").length;
+  const openRepairs = (repairs ?? []).filter((repair) => repair.repair_status !== "collected")
+    .sort((a, b) => b.last_updated_at.localeCompare(a.last_updated_at));
+  const openOrders = (orders ?? []).filter((order) => ["pending", "paid", "processing"].includes(order.order_status));
+  const unpaid = openOrders.filter(canCheckout);
+  const ready = openRepairs.find((repair) => repair.repair_status === "completed");
+
+  const metrics = node("ul", "", "customer-dashboard-metrics");
+  for (const [label, count, page] of [
+    ["Upcoming bookings", bookings && upcoming.length, "bookings"],
+    ["Open repairs", repairs && openRepairs.length, "repairs"],
+    ["Orders awaiting payment", orders && unpaid.length, "orders"],
+  ]) {
+    const item = node("li");
+    const shortcut = link("", `/customer/${page}`, "panel customer-dashboard-metric");
+    shortcut.append(node("strong", count === null ? "Unavailable" : String(count), count === null ? "dashboard-unavailable" : ""), node("span", label));
+    item.append(shortcut);
+    metrics.append(item);
+  }
+
+  const appointments = panel("Next appointment");
+  const next = upcoming[0];
+  if (next) {
+    const time = node("time", `${date.format(next.start)} MYT`, "dashboard-appointment-time");
+    time.dateTime = next.start.toISOString();
+    appointments.append(time, node("p", `${next.car_brand} ${next.car_model} · ${next.plate_number}`, "secondary mb-0"));
+    if (next.admin_note) appointments.append(node("p", next.admin_note, "workshop-note"));
+  } else {
+    appointments.append(node("p", bookings ? "No upcoming confirmed appointments." : "Could not load appointments.", "secondary mb-0"));
+  }
+  if (pendingBookings) appointments.append(node("p", `${pendingBookings} awaiting workshop review`, "secondary mb-0"));
+  appointments.append(link(next || !bookings ? "View bookings" : "Book an appointment", "/customer/bookings",
+    ready || unpaid.length ? "btn btn-outline-primary" : "btn btn-primary"));
+
+  const repairPanel = panel("Repair updates");
+  const repairList = node("ul", "", "customer-dashboard-list");
+  for (const repair of openRepairs.slice(0, 3)) {
+    const item = node("li");
+    item.append(node("strong", `${repair.car_brand} ${repair.car_model} · ${repair.plate_number}`), repairStatus(repair.repair_status));
+    repairList.append(item);
+  }
+  repairPanel.append(openRepairs.length ? repairList : node("p", repairs ? "No open repairs." : "Could not load repairs.", "secondary mb-0"));
+  repairPanel.append(link("View repairs", "/customer/repairs", "btn btn-outline-primary"));
+
+  const orderPanel = panel("Current orders");
+  const orderList = node("ul", "", "customer-dashboard-list");
+  for (const order of openOrders.slice(0, 3)) {
+    const item = node("li");
+    const details = node("div");
+    details.append(link(`Order #${order.id}`, `/customer/orders?order=${order.id}`),
+      node("p", money.format(order.total_price), "secondary mb-0"));
+    item.append(details, status(order.order_status));
+    orderList.append(item);
+  }
+  orderPanel.append(openOrders.length ? orderList : node("p", orders ? "No current orders." : "Could not load orders.", "secondary mb-0"));
+  orderPanel.append(link("View orders", "/customer/orders", "btn btn-outline-primary"));
+
+  const dashboard = node("div", "", "customer-dashboard-panels");
+  dashboard.append(appointments, repairPanel, orderPanel);
+  if (ready || unpaid.length) {
+    const nextStep = panel(ready ? "Collect your vehicle" : "Payment due");
+    nextStep.classList.add("customer-dashboard-next");
+    nextStep.append(ready
+      ? link(`View repair for ${ready.plate_number}`, `/customer/repairs#repair-${ready.id}`, "btn btn-primary")
+      : link(`Pay for order #${unpaid[0].id}`, `/customer/orders?order=${unpaid[0].id}`, "btn btn-primary"));
+    content.append(nextStep);
+  }
+  content.append(metrics, dashboard);
+  if ([bookings, repairs, orders].includes(null)) {
+    content.append(button("Retry unavailable sections", () => location.reload(), "btn-outline-secondary"));
+  }
+}
+
+function showRepairs(user, repairs) {
   if (!repairs.length) {
     const empty = panel("No repairs yet");
     empty.append(node("p", "Repairs will appear here once the workshop starts work on a booking.", "secondary mb-0"));
@@ -271,12 +361,12 @@ async function showRepairs() {
   for (const repair of repairs) {
     const card = panel(`${repair.car_brand} ${repair.car_model}`);
     card.classList.add("customer-repair");
+    card.id = `repair-${repair.id}`;
+    card.tabIndex = -1;
     const header = node("div", "", "customer-repair-header");
     const vehicle = node("div");
     vehicle.append(card.querySelector("h2"), node("p", repair.plate_number, "customer-repair-plate secondary"));
-    const state = status(repair.repair_status);
-    if (repair.repair_status === "completed") state.textContent = "Ready for collection";
-    header.append(vehicle, state);
+    header.append(vehicle, repairStatus(repair.repair_status));
     card.append(header);
     if (repair.repair_notes) {
       const note = node("div", "", "customer-repair-note");
@@ -287,14 +377,16 @@ async function showRepairs() {
   }
 }
 
-async function showShop(user) {
-  const key = `fixhub.cart.${user.id}`;
+function loadCart(userId) {
+  const key = `fixhub.cart.${userId}`;
   const cart = new Map(JSON.parse(localStorage.getItem(key) || "[]"));
-  const save = () => localStorage.setItem(key, JSON.stringify([...cart]));
-  const allParts = await api("/spare-parts");
-  const available = new Map(allParts.map((part) => [part.id, part]));
+  return { cart, save: () => localStorage.setItem(key, JSON.stringify([...cart])) };
+}
+
+function showShop(user, allParts) {
+  const { cart, save } = loadCart(user.id);
   const filter = node("form", "", "panel filter-form");
-  const searchLabel = node("label", "Search parts");
+  const searchLabel = node("label", "Search parts", "shop-search-label");
   const search = node("input", "", "form-control");
   search.type = "search";
   search.placeholder = "Search by part name";
@@ -307,24 +399,98 @@ async function showShop(user) {
   categoryLabel.append(category);
   const submit = node("button", "Apply filters", "btn btn-primary");
   filter.append(searchLabel, categoryLabel, submit);
-  const cartPanel = panel("Cart");
-  cartPanel.classList.add("shop-cart");
-  const cartRows = node("div");
-  cartPanel.append(cartRows);
+  const partDialog = node("dialog", "", "account-dialog");
+  partDialog.setAttribute("aria-labelledby", "shop-part-title");
+  const partTitle = node("h2");
+  partTitle.id = "shop-part-title";
+  const partHeader = node("div", "", "shop-dialog-header");
+  partHeader.append(partTitle, button("Close", () => partDialog.close(), "btn-outline-secondary"));
+  const partCategory = node("p", "", "part-category");
+  const partDescription = node("p", "", "mb-0");
+  partDialog.append(partHeader, partCategory, partDescription);
   const catalog = node("div", "", "part-grid");
   const catalogRegion = node("section", "", "shop-catalog");
-  const catalogHeading = node("h2", "Spare parts");
-  catalogHeading.id = "catalog-heading";
-  catalogRegion.setAttribute("aria-labelledby", catalogHeading.id);
+  catalogRegion.setAttribute("aria-labelledby", "portal-title");
   const resultCount = node("p", "", "order-quantity");
   resultCount.setAttribute("role", "status");
-  catalogRegion.append(catalogHeading, resultCount, catalog);
-  const shop = node("div", "", "shop-layout");
-  shop.append(cartPanel, catalogRegion);
-  content.append(filter, floatingFilter("Filter shop", filter), shop);
+  catalogRegion.append(resultCount, catalog);
+  content.append(filter, floatingFilter("Filter shop", filter), catalogRegion, partDialog);
+
+  function renderCatalog() {
+    const query = search.value.trim().toLowerCase();
+    const parts = allParts.filter((part) => part.name.toLowerCase().includes(query) &&
+      (!category.value || part.category === category.value));
+    catalog.replaceChildren();
+    resultCount.textContent = parts.length ? `${parts.length} ${parts.length === 1 ? "part" : "parts"}` : "";
+    if (!parts.length) catalog.append(node("p", "No parts match your search.", "panel secondary part-empty"));
+    for (const [index, part] of parts.entries()) {
+      const card = node("article", "", "panel part-card");
+      const media = node("div", "", "part-media");
+      if (/^(https?:\/\/|\/api\/spare-part-images\/[a-f0-9]{64}\.(jpg|png|webp)$)/.test(part.image_url ?? "")) {
+        const img = node("img", "", "part-image");
+        img.alt = "";
+        img.loading = index < 2 ? "eager" : "lazy";
+        img.decoding = "async";
+        img.onerror = () => img.remove();
+        img.src = part.image_url;
+        media.append(img);
+      }
+      const name = node("h3");
+      const open = node("button", part.name, "part-name");
+      open.title = part.name;
+      open.type = "button";
+      open.onclick = () => {
+        partTitle.textContent = part.name;
+        partCategory.textContent = part.category;
+        partDescription.textContent = part.description || "";
+        partDialog.showModal();
+      };
+      name.append(open);
+      card.append(media, node("p", part.category, "part-category"), name);
+      const purchase = node("div", "", "part-purchase");
+      const price = node("div", "", "order-price-row part-price");
+      price.append(node("strong", money.format(part.price), "order-price"), status(part.availability_status));
+      const add = button(part.stock_quantity === 0 ? "Unavailable" : "Add to cart", () => {
+        const quantity = (cart.get(part.id) || 0) + 1;
+        if (quantity > part.stock_quantity) throw new Error("The cart already contains all available units of this part.");
+        if (!cart.has(part.id) && cart.size >= 100) throw new Error("The cart supports up to 100 different parts.");
+        cart.set(part.id, quantity);
+        save();
+        message(`${part.name} added to your cart.`, "success");
+      });
+      add.disabled = part.stock_quantity === 0;
+      if (part.stock_quantity) add.setAttribute("aria-label", `Add ${part.name} to cart`);
+      purchase.append(price, add);
+      card.append(purchase);
+      catalog.append(card);
+    }
+  }
+
+  let searchDelay;
+  search.addEventListener("input", () => {
+    clearTimeout(searchDelay);
+    searchDelay = setTimeout(renderCatalog, 120);
+  });
+  filter.onsubmit = (event) => {
+    event.preventDefault();
+    clearTimeout(searchDelay);
+    renderCatalog();
+  };
+  renderCatalog();
+}
+
+function showCart(user, allParts) {
+  const { cart, save } = loadCart(user.id);
+  const available = new Map(allParts.map((part) => [part.id, part]));
+  const cartPanel = panel("Items in your cart");
+  cartPanel.classList.add("customer-cart-panel");
+  const cartRows = node("div");
+  const browse = link("Continue shopping", "/customer/spare-parts", "btn btn-outline-primary");
+  cartPanel.append(cartRows, browse);
 
   function renderCart() {
     cartRows.replaceChildren();
+    message("");
     if (!cart.size) {
       cartRows.append(node("p", "Your cart is empty.", "order-quantity"));
       return;
@@ -334,8 +500,23 @@ async function showShop(user) {
     const amount = node("strong", "", "order-price");
     amount.setAttribute("aria-live", "polite");
     total.append(node("strong", "Estimated total"), amount);
+    const footerMessage = node("p", "", "secondary mb-0");
+    footerMessage.setAttribute("role", "status");
+    const warnings = new Map();
     function updateTotal() {
-      amount.textContent = money.format([...cart].reduce((sum, [id, quantity]) =>
+      let invalid = false;
+      for (const [id, quantity] of cart) {
+        const stock = available.get(id)?.stock_quantity ?? 0;
+        const warning = warnings.get(id);
+        warning.textContent = stock === 0 ? "Currently unavailable"
+          : quantity > stock ? `Only ${stock} available` : "";
+        warning.hidden = !warning.textContent;
+        invalid ||= quantity > stock;
+      }
+      checkout.disabled = invalid;
+      footerMessage.textContent = invalid ? "Update or remove unavailable quantities to create an order." : "";
+      footerMessage.hidden = !invalid;
+      amount.textContent = invalid ? "Unavailable" : money.format([...cart].reduce((sum, [id, quantity]) =>
         sum + Number(available.get(id)?.price ?? 0) * quantity, 0));
     }
     for (const [id, qty] of cart) {
@@ -343,7 +524,10 @@ async function showShop(user) {
       const row = node("div", "", "cart-row");
       const item = node("div", "", "cart-item");
       item.append(node("strong", part?.name || `Unavailable part #${id}`));
-      if (part) item.append(node("p", `${money.format(part.price)} each`, "order-quantity"));
+      if (part?.stock_quantity) item.append(node("p", `${money.format(part.price)} each`, "order-quantity"));
+      const warning = node("p", "", "cart-stock-warning mb-0");
+      warnings.set(id, warning);
+      item.append(warning);
       row.append(item);
       if (part && part.stock_quantity) {
         const label = node("label", "Quantity");
@@ -359,6 +543,7 @@ async function showShop(user) {
             message(`Enter a quantity between 1 and ${part.stock_quantity} for ${part.name}.`);
             return;
           }
+          message("");
           cart.set(id, Number(input.value));
           save();
           updateTotal();
@@ -366,63 +551,37 @@ async function showShop(user) {
         label.append(input);
         row.append(label);
       }
-      row.append(button("Remove", () => { cart.delete(id); save(); renderCart(); }, "btn-outline-secondary"));
+      const remove = button("Remove", () => {
+        const nextIndex = [...cart.keys()].indexOf(id);
+        cart.delete(id);
+        save();
+        renderCart();
+        (cartRows.querySelectorAll(".cart-row button")[nextIndex] ?? browse).focus();
+      }, "btn-outline-secondary");
+      remove.setAttribute("aria-label", `Remove ${part?.name ?? `part #${id}`}`);
+      row.append(remove);
       cartRows.append(row);
     }
+    const checkout = button("Create order", async () => {
+      for (const row of cartRows.querySelectorAll(".cart-row")) row.inert = true;
+      try {
+        const order = await api("/orders", {
+          items: [...cart].map(([spare_part_id, quantity]) => ({ spare_part_id, quantity })),
+        });
+        cart.clear();
+        save();
+        location.assign(`/customer/orders?order=${order.id}`);
+      } finally {
+        for (const row of cartRows.querySelectorAll(".cart-row")) row.inert = false;
+      }
+    }, "btn-primary", "Creating order…");
     updateTotal();
-    footer.append(total, button("Create order", async () => {
-      const order = await api("/orders", {
-        items: [...cart].map(([spare_part_id, quantity]) => ({ spare_part_id, quantity })),
-      });
-      cart.clear();
-      save();
-      location.assign(`/customer/orders?order=${order.id}`);
-    }));
+    footer.append(total, footerMessage, checkout);
     cartRows.append(footer);
   }
 
-  function renderCatalog() {
-    const query = search.value.trim().toLowerCase();
-    const parts = allParts.filter((part) => part.name.toLowerCase().includes(query) &&
-      (!category.value || part.category === category.value));
-    catalog.replaceChildren();
-    resultCount.textContent = parts.length ? `${parts.length} ${parts.length === 1 ? "part" : "parts"}` : "";
-    if (!parts.length) catalog.append(node("p", "No parts match your search.", "panel secondary"));
-    for (const part of parts) {
-      const card = panel(part.name);
-      card.classList.add("part-card");
-      if (/^(https?:\/\/|\/api\/spare-part-images\/[a-f0-9]{64}\.(jpg|png|webp)$)/.test(part.image_url ?? "")) {
-        const img = node("img", "", "part-image");
-        img.alt = "";
-        img.loading = "lazy";
-        img.onerror = () => img.remove();
-        img.src = part.image_url;
-        card.prepend(img);
-      }
-      card.append(node("p", part.category, "part-category"));
-      if (part.description) card.append(node("p", part.description, "part-description"));
-      const purchase = node("div", "", "part-purchase");
-      const price = node("div", "", "order-price-row part-price");
-      price.append(node("strong", money.format(part.price), "order-price"), status(part.availability_status));
-      const add = button("Add to cart", () => {
-        const quantity = (cart.get(part.id) || 0) + 1;
-        if (quantity > part.stock_quantity) throw new Error("The cart already contains all available units of this part.");
-        if (!cart.has(part.id) && cart.size >= 100) throw new Error("The cart supports up to 100 different parts.");
-        cart.set(part.id, quantity);
-        save();
-        renderCart();
-        message(`${part.name} added to your cart.`, "success");
-      });
-      add.disabled = part.stock_quantity === 0;
-      purchase.append(price, add);
-      card.append(purchase);
-      catalog.append(card);
-    }
-  }
-
-  filter.onsubmit = (event) => { event.preventDefault(); renderCatalog(); };
   renderCart();
-  renderCatalog();
+  content.append(cartPanel);
 }
 
 function orderItems(items) {
@@ -438,8 +597,7 @@ function orderItems(items) {
   return list;
 }
 
-async function showOrders() {
-  const orders = await api("/orders/my");
+function showOrders(user, orders) {
   const selected = new URLSearchParams(location.search).get("order");
   if (!orders.length) {
     const empty = panel("No orders yet");
@@ -605,11 +763,13 @@ function paymentCard(order, payment, returned = false) {
       if (updated.status !== "pending") {
         const replacement = paymentCard(order, updated);
         replacement.tabIndex = -1;
+        const hasFocus = card.contains(document.activeElement);
         card.replaceWith(replacement);
-        replacement.focus();
+        if (hasFocus) replacement.focus();
       }
     }, checkingFirst ? "btn-primary" : "btn-outline-primary", "Checking payment…");
     actions.append(check);
+    if (checkingFirst) requestAnimationFrame(() => { if (check.isConnected) check.click(); });
   }
   if (canCheckout(order) && (!payment || payment.status === "pending")) {
     const pay = button("Continue payment", () => checkout(order.id),
@@ -633,65 +793,66 @@ async function checkPayment(orderId) {
   return payment;
 }
 
-async function showPayments() {
+function showPayments(user, allOrders, payments) {
   const query = new URLSearchParams(location.search);
   const selected = query.get("order");
   const returned = query.get("checkout") === "returned";
-  const orders = (await api("/orders/my")).filter((order) => !selected || String(order.id) === selected);
+  const byOrder = new Map(payments.map((payment) => [payment.order_id, payment]));
+  const orders = allOrders.filter((order) => !selected || String(order.id) === selected);
   if (!orders.length) {
     const empty = panel(selected ? "Order not found" : "No payments yet");
     empty.append(link("View your orders", "/customer/orders", "btn btn-primary"));
     content.append(empty);
   }
   for (const order of orders) {
-    let payment = await api(`/payments/${order.id}`, undefined, { missing: true });
-    if (returned && selected && payment) {
-      if (payment.status === "paid") message("Payment complete. Your order is paid.", "success");
-      else if (payment.status === "pending") {
-        try {
-          payment = await checkPayment(order.id);
-        } catch (error) {
-          message(error.message, "warning");
-        }
-      }
-    }
-    content.append(paymentCard(order, payment, returned && selected === String(order.id)));
+    const payment = byOrder.get(order.id);
+    const matchedReturn = returned && selected === String(order.id);
+    if (matchedReturn && payment?.status === "paid") message("Payment complete. Your order is paid.", "success");
+    content.append(paymentCard(order, payment, matchedReturn));
   }
 }
 
 async function start() {
-  const [title, intro, render] = pages[page];
+  const [title, intro, render, ...paths] = pages[page];
   document.title = `${title} · FixHub`;
   document.getElementById("portal-title").textContent = title;
   document.getElementById("portal-intro").textContent = intro;
-  document.querySelector(`.customer-nav a[href="/customer/${page}"]`).setAttribute("aria-current", "page");
+  for (const navLink of document.querySelectorAll(`.rail a[href="/customer/${page}"]`)) {
+    navLink.setAttribute("aria-current", "page");
+  }
   const controls = document.getElementById("customer-controls");
+  const login = page === "cart" ? "/customer?login=cart" : "/customer?login=1";
   const loading = document.getElementById("portal-loading");
   loading.classList.toggle("catalog-skeleton", page === "spare-parts");
   try {
-    const user = token ? await api("/auth/me") : null;
+    const [user, ...data] = token
+      ? await Promise.all([api("/auth/me"), ...paths.map((path) => page === "dashboard" ? api(path).catch(() => null) : api(path))])
+      : [];
+    if (user && !sessionStorage.getItem(tokenKey)) throw new Error("Your session has ended.");
     if (user?.role !== "customer") {
-      content.replaceChildren(link("Sign in as a customer", "/customer?login=1", "btn btn-primary"));
+      content.replaceChildren(link("Sign in as a customer", login, "btn btn-primary"));
       return;
     }
     controls.hidden = false;
     content.replaceChildren();
-    await render(user);
+    await render(user, ...data);
   } catch (error) {
     content.replaceChildren();
     const problem = panel("Could not load this page");
     problem.append(node("p", error.message, "secondary"));
     problem.append(token && !sessionStorage.getItem(tokenKey)
-      ? link("Sign in again", "/customer?login=1", "btn btn-primary")
+      ? link("Sign in again", login, "btn btn-primary")
       : button("Retry", () => location.reload(), "btn-outline-secondary"));
     content.append(problem);
   } finally {
     loading.remove();
     content.hidden = false;
     content.setAttribute("aria-busy", "false");
-    content.querySelector('[tabindex="-1"]')?.focus();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.focus();
+    else if (page === "orders") content.querySelector('[tabindex="-1"]')?.focus();
   }
 }
 
 document.getElementById("sign-out").onclick = () => signOutCustomer();
-start();
+if (page === "spare-parts" && location.hash === "#cart") location.replace("/customer/cart");
+else start();

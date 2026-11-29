@@ -21,6 +21,8 @@ const pages = {
 let loadVersion = 0;
 const repairFilters = { vehicle: "", date: "" };
 let inventorySearch = "";
+const stockStatuses = [["out_of_stock", "Out of stock"], ["low_stock", "Low stock"]];
+let inventoryStock = new URLSearchParams(location.search).get("stock") ?? "";
 
 function el(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -66,12 +68,13 @@ function notice(text, kind = "danger") {
 }
 
 function signOut(text = "") {
+  $("admin-menu").open = false;
   loadVersion += 1;
   token = null;
   repairFilters.vehicle = repairFilters.date = "";
   inventorySearch = "";
   sessionStorage.removeItem(tokenKey);
-  for (const id of ["admin-nav", "inventory-nav", "admin-export", "admin-logout", "admin-work"]) $(id).hidden = true;
+  for (const id of ["admin-menu", "inventory-nav", "admin-export", "admin-logout", "admin-work"]) $(id).hidden = true;
   $("add-part-dialog").close();
   $("admin-login").hidden = false;
   $("admin-startup").replaceChildren();
@@ -393,7 +396,14 @@ async function inventory(target) {
   });
   const result = el("p", "", "secondary");
   result.setAttribute("role", "status");
-  search.append(el("h2", "Search inventory"), searchField);
+  const stockField = el("label", "Stock status");
+  const stock = el("select", "", "form-select");
+  stock.name = "stock";
+  stock.append(new Option("All stock statuses", ""));
+  for (const [value, title] of stockStatuses) stock.append(new Option(title, value));
+  stock.value = stockStatuses.some(([value]) => value === inventoryStock) ? inventoryStock : "";
+  stockField.append(stock);
+  search.append(el("h2", "Filter inventory"), searchField, stockField);
   search.addEventListener("submit", (event) => event.preventDefault());
   target.append(search, floatingFilter("Filter inventory", search), result);
   const listings = [];
@@ -415,29 +425,30 @@ async function inventory(target) {
       }, "btn-outline-danger mt-3"));
       section.append(edit);
     }
-    listings.push({ section, text: `${part.name} ${part.category}`.toLowerCase() });
+    listings.push({ section, status: part.active ? part.availability_status : "inactive", text: `${part.name} ${part.category}`.toLowerCase() });
     target.append(section);
   }
   const input = searchField.querySelector("input");
   function filterInventory() {
     inventorySearch = input.value;
+    inventoryStock = stock.value;
     const query = inventorySearch.trim().toLowerCase();
     let count = 0;
-    for (const { section, text } of listings) {
-      section.hidden = !text.includes(query);
+    for (const { section, status, text } of listings) {
+      section.hidden = !text.includes(query) || (inventoryStock && status !== inventoryStock);
       if (!section.hidden) count += 1;
     }
-    result.hidden = !query && rows.length > 0;
+    result.hidden = !query && !inventoryStock && rows.length > 0;
     result.textContent = count ? `${count} ${count === 1 ? "item" : "items"} found.`
       : rows.length ? "No items match your search." : "No inventory items yet.";
   }
-  input.addEventListener("input", filterInventory);
+  search.addEventListener("input", filterInventory);
   filterInventory();
 }
 
 async function stockHistory(target) {
   const [parts, entries] = await Promise.all([api("/admin/spare-parts"), api("/admin/inventory-logs")]);
-  const names = new Map(parts.map(({ id, name }) => [id, name]));
+  const names = new Map((parts ?? []).map(({ id, name }) => [id, name]));
   const panel = el("section", "", "panel");
   const list = el("ul", "", "admin-history");
   for (const entry of entries) {
@@ -487,7 +498,7 @@ const workshopDate = new Intl.DateTimeFormat("en-CA", {
 });
 const weekday = new Intl.DateTimeFormat("en-MY", { weekday: "short", timeZone: "UTC" });
 
-function workshopSummary(bookingsById, repairs, orders, parts) {
+function workshopSummary(bookings, bookingsById, repairs, orders, parts) {
   const summary = el("div", "", "overview-summary");
   const volume = card("Repair volume");
   const today = new Date(`${workshopDate.format(new Date())}T00:00:00Z`);
@@ -497,14 +508,18 @@ function workshopSummary(bookingsById, repairs, orders, parts) {
     day.setUTCDate(day.getUTCDate() - offset);
     counts.set(day.toISOString().slice(0, 10), 0);
   }
-  for (const repair of repairs) {
+  for (const repair of repairs ?? []) {
     const date = bookingsById.get(repair.booking_id)?.appointment_date;
     if (counts.has(date)) counts.set(date, counts.get(date) + 1);
   }
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
   const max = Math.max(1, ...counts.values());
-  const metrics = el("p", "", "overview-metrics");
-  metrics.append(el("span", `${total} total`), el("span", `${(total / counts.size).toFixed(1)} per day`));
+  const metrics = el("dl", "", "overview-metrics");
+  for (const [label, value] of [["Total repairs", total], ["Daily average", (total / counts.size).toFixed(1)]]) {
+    const metric = el("div");
+    metric.append(el("dt", label), el("dd", value, "admin-key-number"));
+    metrics.append(metric);
+  }
   const columns = el("ul", "", "repair-volume-plot");
   for (const [date, count] of counts) {
     const column = el("li");
@@ -516,12 +531,14 @@ function workshopSummary(bookingsById, repairs, orders, parts) {
     column.append(el("strong", count, "admin-key-number"), bar, el("span", weekday.format(new Date(date))));
     columns.append(column);
   }
-  volume.append(el("p", "Last 7 days by appointment date · MYT", "secondary"), metrics, columns);
+  if (bookings && repairs) {
+    volume.append(el("p", "Last 7 days by appointment date · MYT", "secondary"), metrics, columns);
+  } else volume.append(el("p", "Could not load repair volume.", "secondary mb-0"));
 
   const bestSellers = card("Best-selling spare parts");
   const names = new Map(parts.map((part) => [part.id, part.name]));
   const sold = new Map();
-  for (const order of orders) {
+  for (const order of orders ?? []) {
     if (!["paid", "processing", "completed"].includes(order.order_status)) continue;
     for (const item of order.items) {
       const part = sold.get(item.spare_part_id) ?? {
@@ -532,7 +549,7 @@ function workshopSummary(bookingsById, repairs, orders, parts) {
     }
   }
   const leaders = [...sold.values()].sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name)).slice(0, 5);
-  bestSellers.append(el("p", "Units sold across all paid orders", "secondary"));
+  if (orders) bestSellers.append(el("p", "Units sold across all paid orders", "secondary"));
   if (leaders.length) {
     const ranking = el("ol", "", "overview-chart best-seller-chart");
     for (const { name, quantity } of leaders) {
@@ -546,7 +563,7 @@ function workshopSummary(bookingsById, repairs, orders, parts) {
       ranking.append(item);
     }
     bestSellers.append(ranking);
-  } else bestSellers.append(el("p", "No spare parts have been sold yet.", "secondary mb-0"));
+  } else bestSellers.append(el("p", orders ? "No spare parts have been sold yet." : "Could not load best sellers.", "secondary mb-0"));
   bestSellers.append(Object.assign(el("a", "Open inventory", "overview-detail-link"), { href: "/admin/inventory" }));
   summary.append(volume, bestSellers);
   return summary;
@@ -710,37 +727,49 @@ function salesCard() {
 }
 
 async function overview(target) {
+  const sales = salesCard();
   const [bookings, repairs, orders, parts] = await Promise.all([
-    api("/admin/bookings"), api("/admin/repairs"), api("/admin/orders"), api("/admin/spare-parts"),
-  ]);
-  const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
-  const linkedBookings = new Set(repairs.map((repair) => repair.booking_id));
-  const openRepairs = repairs.filter((repair) => repair.repair_status !== "collected");
-  const fulfillment = orders.filter((order) => ["paid", "processing"].includes(order.order_status));
-  const stockAlerts = parts.filter((part) => part.active && ["low_stock", "out_of_stock"].includes(part.availability_status));
+    "/admin/bookings", "/admin/repairs", "/admin/orders", "/admin/spare-parts",
+  ].map((path) => api(path).catch(() => null)));
+  const bookingsById = new Map((bookings ?? []).map((booking) => [booking.id, booking]));
+  const linkedBookings = new Set((repairs ?? []).map((repair) => repair.booking_id));
+  const openRepairs = (repairs ?? []).filter((repair) => repair.repair_status !== "collected");
+  const fulfillment = (orders ?? []).filter((order) => ["paid", "processing"].includes(order.order_status));
+  const stockAlerts = el("section", "", "overview-stock-alerts");
+  stockAlerts.setAttribute("aria-label", "Inventory alerts");
+  for (const [state, title] of stockStatuses) {
+    const affected = (parts ?? []).filter((part) => part.active && part.availability_status === state);
+    if (!affected.length) continue;
+    const warning = el("a", "", `overview-stock-alert status-${state}`);
+    warning.href = `/admin/inventory?stock=${state}`;
+    const copy = el("span");
+    copy.append(el("strong", title), el("small", affected.slice(0, 3).map((part) => part.name).join(", ")));
+    warning.append(el("strong", affected.length, "overview-stock-count"), copy);
+    stockAlerts.append(warning);
+  }
 
   const queues = [
-    ["Bookings to review", bookings.filter((booking) => booking.booking_status === "pending").length, "bookings"],
-    ["Approved bookings without a repair", bookings.filter((booking) => booking.booking_status === "approved" && !linkedBookings.has(booking.id)).length, "repairs"],
-    ["Repairs in progress", openRepairs.filter((repair) => repair.repair_status === "in_progress").length, "repairs"],
-    ["Repairs waiting for parts", openRepairs.filter((repair) => repair.repair_status === "waiting_for_parts").length, "repairs"],
-    ["Vehicles ready for collection", openRepairs.filter((repair) => repair.repair_status === "completed").length, "repairs"],
-    ["Orders to fulfill", fulfillment.length, "orders"],
-    ["Low or out-of-stock parts", stockAlerts.length, "inventory"],
+    ["Bookings to review", bookings?.filter((booking) => booking.booking_status === "pending").length, "bookings"],
+    ["Approved bookings without a repair", bookings && repairs && bookings.filter((booking) => booking.booking_status === "approved" && !linkedBookings.has(booking.id)).length, "repairs"],
+    ["Repairs in progress", repairs && openRepairs.filter((repair) => repair.repair_status === "in_progress").length, "repairs"],
+    ["Repairs waiting for parts", repairs && openRepairs.filter((repair) => repair.repair_status === "waiting_for_parts").length, "repairs"],
+    ["Vehicles ready for collection", repairs && openRepairs.filter((repair) => repair.repair_status === "completed").length, "repairs"],
+    ["Orders to fulfill", orders && fulfillment.length, "orders"],
   ];
   const workload = card("Needs attention");
   const chart = el("ul", "", "overview-chart");
-  const max = Math.max(1, ...queues.map(([, count]) => count));
+  const max = Math.max(1, ...queues.map(([, count]) => count ?? 0));
   for (const [label, count, page] of queues) {
     const item = el("li");
     const link = el("a", "", "overview-queue");
     link.href = `/admin/${page}`;
     const bar = el("div", "", "overview-bar");
     const fill = el("span");
-    fill.style.width = `${count / max * 100}%`;
+    fill.style.width = `${(count ?? 0) / max * 100}%`;
     bar.setAttribute("aria-hidden", "true");
     bar.append(fill);
-    link.append(el("span", label), el("strong", count, "admin-key-number"), bar);
+    link.append(el("span", label), el("strong", count ?? "Unavailable", "admin-key-number"));
+    if (count != null) link.append(bar);
     item.append(link);
     chart.append(item);
   }
@@ -759,7 +788,7 @@ async function overview(target) {
     if (repair.repair_notes) item.append(el("p", repair.repair_notes, "secondary mb-0"));
     vehicleList.append(item);
   }
-  vehicles.append(openRepairs.length ? vehicleList : el("p", "No open repairs.", "secondary mb-0"));
+  vehicles.append(openRepairs.length ? vehicleList : el("p", repairs ? "No open repairs." : "Could not load repairs.", "secondary mb-0"));
 
   const orderSection = card("Orders to fulfill");
   const orderList = el("ul", "", "overview-records");
@@ -772,11 +801,17 @@ async function overview(target) {
     item.append(link, labelStatus(order.order_status), items);
     orderList.append(item);
   }
-  orderSection.append(fulfillment.length ? orderList : el("p", "No paid or processing orders.", "secondary mb-0"));
+  orderSection.append(fulfillment.length ? orderList : el("p", orders ? "No paid or processing orders." : "Could not load orders.", "secondary mb-0"));
   lists.append(vehicles, orderSection);
   const dashboard = el("div", "", "overview-layout");
   dashboard.append(workload, lists);
-  target.append(salesCard(), workshopSummary(bookingsById, repairs, orders, parts), dashboard);
+  target.append(sales);
+  if (!parts) stockAlerts.append(el("p", "Could not load inventory alerts.", "secondary mb-0"));
+  if (stockAlerts.childElementCount) target.append(stockAlerts);
+  target.append(workshopSummary(bookings, bookingsById, repairs, orders, parts), dashboard);
+  if ([bookings, repairs, orders, parts].includes(null)) {
+    target.append(action("Retry unavailable sections", () => refresh(), "btn-outline-secondary"));
+  }
 }
 
 async function workshopContact(target) {
@@ -932,7 +967,7 @@ async function refresh(success = "") {
 function openPortal() {
   $("admin-startup").replaceChildren();
   $("admin-login").hidden = true;
-  for (const id of ["admin-nav", "admin-logout", "admin-work"]) $(id).hidden = false;
+  for (const id of ["admin-menu", "admin-logout", "admin-work"]) $(id).hidden = false;
   $("admin-export").hidden = pageName !== "overview";
   const inInventory = pageName === "inventory" || pageName === "stock-history";
   $("inventory-nav").hidden = !inInventory;

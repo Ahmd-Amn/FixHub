@@ -40,8 +40,10 @@ def customer_workspace():
 
 
 
+@app.get("/customer/dashboard", include_in_schema=False)
 @app.get("/customer/repairs", include_in_schema=False)
 @app.get("/customer/spare-parts", include_in_schema=False)
+@app.get("/customer/cart", include_in_schema=False)
 @app.get("/customer/orders", include_in_schema=False)
 @app.get("/customer/payments", include_in_schema=False)
 @app.get("/customer/profile", include_in_schema=False)

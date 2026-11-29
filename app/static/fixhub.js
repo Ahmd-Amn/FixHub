@@ -47,14 +47,14 @@ function text(tag, value, className) {
   return element;
 }
 
-async function loadBookings() {
+async function loadBookings(pending = api("/bookings/my")) {
   const currentView = view;
   $("refresh").disabled = true;
   $("booking-list-loading").hidden = false;
   $("booking-list").hidden = true;
   $("booking-list").setAttribute("aria-busy", "true");
   try {
-    const bookings = await api("/bookings/my");
+    const bookings = await pending;
     if (view !== currentView) return;
     const date = new Intl.DateTimeFormat("en-MY", { dateStyle: "medium", timeZone: "UTC" });
     $("booking-list").replaceChildren(...bookings.map((booking) => {
@@ -86,6 +86,8 @@ async function loadBookings() {
 }
 
 async function openWorkspace() {
+  const bookings = api("/bookings/my");
+  bookings.catch(() => {});
   const user = await api("/auth/me");
   if (user.role !== "customer") {
     signOut(true);
@@ -95,7 +97,7 @@ async function openWorkspace() {
   $("customer-controls").hidden = false;
   $("booking-loading").remove();
   $("booking-workspace").hidden = false;
-  await loadBookings();
+  await loadBookings(bookings);
 }
 
 const modelsByBrand = new Map([
@@ -136,7 +138,7 @@ modelPicker.addEventListener("change", () => {
 });
 
 $("sign-out").addEventListener("click", () => signOut());
-$("refresh").addEventListener("click", loadBookings);
+$("refresh").addEventListener("click", () => loadBookings());
 $("booking-form").elements.namedItem("plate_number").addEventListener("input", ({ currentTarget: input }) => {
   const normalized = input.value.replace(/\s/g, "").toUpperCase();
   if (input.value === normalized) return;

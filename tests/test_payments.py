@@ -42,8 +42,9 @@ class PaymentTest(unittest.TestCase):
             with sessions() as db:
                 yield db
 
+        actor = User(id=1, role="customer")
         app.dependency_overrides.update({
-            get_db: test_db, current_user: lambda: User(id=1, role="customer"),
+            get_db: test_db, current_user: lambda: actor,
         })
         self.addCleanup(app.dependency_overrides.pop, get_db)
         self.addCleanup(app.dependency_overrides.pop, current_user)
@@ -110,6 +111,10 @@ class PaymentTest(unittest.TestCase):
                 self.assertEqual(send(completed, 2, "complete").status_code, 200)
             self.assertEqual(send(expired, 2, "expired").status_code, 200)
             self.assertEqual(client.get("/api/payments/2").json()["status"], "paid")
+            self.assertEqual({row["order_id"]: row["status"] for row in client.get("/api/payments/my").json()},
+                             {1: "cancelled", 2: "paid"})
+            actor.id = 2
+            self.assertEqual(client.get("/api/payments/my").json(), [])
             with sessions() as db:
                 self.assertEqual(db.get(SparePart, 1).stock_quantity, 0)
                 self.assertEqual(db.get(Order, 2).order_status, "paid")

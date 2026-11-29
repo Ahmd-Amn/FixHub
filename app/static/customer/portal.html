@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Customer Portal · FixHub</title>
-  <script src="/static/theme.js?v=3"></script>
-  <link rel="stylesheet" href="/static/fixhub.css?v=12">
-  <script type="module" src="/static/customer/portal.js?v=7"></script>
+  <script src="/static/theme.js?v=4"></script>
+  <link rel="stylesheet" href="/static/fixhub.css?v=21">
+  <script type="module" src="/static/customer/portal.js?v=12"></script>
 </head>
 <body class="portal customer-workspace">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -16,16 +16,32 @@
       <details class="customer-menu">
         <summary class="btn btn-sm btn-outline-secondary">Menu</summary>
         <nav class="customer-nav" aria-label="Customer Portal">
-          <a href="/customer/bookings">Bookings</a>
-          <a href="/customer/repairs">Repairs</a>
-          <a href="/customer/spare-parts">Shop</a>
-          <a href="/customer/orders">Orders</a>
-          <a href="/customer/payments">Payments</a>
-          <a href="/customer/profile">Profile</a>
+          <div class="nav-group" role="group" aria-label="Workshop">
+            <p class="nav-group-label" aria-hidden="true">Workshop</p>
+            <a href="/customer/dashboard">Dashboard</a>
+            <a href="/customer/bookings">Bookings</a>
+            <a href="/customer/repairs">Repairs</a>
+          </div>
+          <div class="nav-group" role="group" aria-label="Shopping">
+            <p class="nav-group-label" aria-hidden="true">Shopping</p>
+            <div class="customer-shop-nav">
+              <a href="/customer/spare-parts">Shop</a>
+              <a class="customer-cart-link" href="/customer/cart" aria-label="Open cart"><span class="cart-link-label">Cart</span></a>
+            </div>
+            <a href="/customer/orders">Orders</a>
+            <a href="/customer/payments">Payments</a>
+          </div>
+          <div class="nav-group" role="group" aria-label="Account">
+            <p class="nav-group-label" aria-hidden="true">Account</p>
+            <a href="/customer/profile">Profile</a>
+            <div class="customer-menu-actions">
+              <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
+              <button id="sign-out" class="btn btn-sm session-signout" type="button">Sign out</button>
+            </div>
+          </div>
         </nav>
       </details>
-      <button class="btn btn-sm theme-toggle" type="button" data-theme-toggle role="switch" aria-label="Dark mode" aria-checked="false" hidden>Dark</button>
-      <button id="sign-out" class="btn btn-sm btn-outline-secondary" type="button">Sign out</button>
+      <a class="customer-cart-link" href="/customer/cart" aria-label="Open cart"><span class="cart-link-label">Cart</span></a>
     </div>
   </aside>
   <main id="main" class="workspace" tabindex="-1">

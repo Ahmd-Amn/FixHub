@@ -181,6 +181,11 @@ async def stripe_webhook(request: Request):
     return {"received": True}
 
 
+@router.get("/my", response_model=list[PaymentView])
+def list_customer_payments(db: Db, user: Customer):
+    return db.scalars(select(Payment).join(Order).where(Order.customer_id == user.id)).all()
+
+
 @router.get("/{order_id}", response_model=PaymentView)
 def payment_status(order_id: Identifier, db: Db, user: Customer):
     payment = db.scalar(select(Payment).join(Order).where(

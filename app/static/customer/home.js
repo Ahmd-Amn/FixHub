@@ -4,6 +4,9 @@ const token = sessionStorage.getItem(tokenKey);
 const signOutButton = document.getElementById("sign-out");
 signOutButton.onclick = () => signOutCustomer();
 let customer = false;
+const cartLink = document.querySelector(".customer-cart-link");
+const loginRequest = new URLSearchParams(location.search).get("login");
+let destination = loginRequest === "cart" ? cartLink.getAttribute("href") : "/customer/dashboard";
 if (token) {
   const nav = document.querySelector(".home-nav");
   const navLoading = document.getElementById("home-nav-loading");
@@ -16,15 +19,36 @@ if (token) {
         customer = true;
         signOutButton.hidden = false;
         const links = [
-          ["Bookings", "bookings"], ["Repairs", "repairs"], ["Shop", "spare-parts"],
+          ["Dashboard", "dashboard"], ["Bookings", "bookings"], ["Repairs", "repairs"], ["Shop", "spare-parts"],
           ["Orders", "orders"], ["Payments", "payments"], ["Profile", "profile"],
         ];
         nav.replaceChildren(...links.map(([label, page]) => {
           const link = document.createElement("a");
           link.href = `/customer/${page}`;
           link.textContent = label;
-          return link;
+          if (page !== "spare-parts") return link;
+          const shop = document.createElement("div");
+          shop.className = "customer-shop-nav";
+          shop.append(link, cartLink);
+          return shop;
         }));
+        const actions = document.createElement("div");
+        actions.className = "customer-menu-actions";
+        actions.append(controls.querySelector(".theme-toggle"), signOutButton);
+        nav.append(actions);
+        const portalNav = document.createElement("div");
+        portalNav.className = "home-portal-nav";
+        const menu = document.createElement("details");
+        menu.className = "customer-menu";
+        const menuButton = document.createElement("summary");
+        menuButton.className = "btn btn-sm btn-outline-secondary";
+        menuButton.textContent = "Menu";
+        const mobileCart = cartLink.cloneNode(true);
+        mobileCart.classList.add("home-mobile-cart");
+        mobileCart.removeAttribute("data-customer-entry");
+        nav.before(portalNav);
+        menu.append(menuButton, nav);
+        portalNav.append(menu, mobileCart);
       }
     })
     .catch(() => {})
@@ -99,6 +123,7 @@ for (const link of document.querySelectorAll("[data-customer-entry]")) {
   link.addEventListener("click", (event) => {
     if (customer || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    destination = link.getAttribute("href");
     openLogin();
   });
 }
@@ -158,7 +183,7 @@ form.onsubmit = async (event) => {
       throw new Error("Sign in with a customer account to open this dashboard.");
     }
     sessionStorage.setItem(tokenKey, result.access_token);
-    location.assign("/customer/bookings");
+    location.assign(destination);
     return;
   } catch (error) {
     errorMessage.textContent = error.message;
@@ -171,7 +196,7 @@ form.onsubmit = async (event) => {
   }
 };
 
-if (new URLSearchParams(location.search).has("login")) {
+if (loginRequest !== null) {
   history.replaceState(null, "", "/customer");
   openLogin();
 }
