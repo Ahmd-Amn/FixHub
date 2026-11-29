@@ -25,7 +25,15 @@ def read_root(request: Request):
 
 
 static_dir = Path(__file__).resolve().parent / "app" / "static"
-app.mount("/static", StaticFiles(directory=static_dir), name="static")
+class CachedStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=3600"
+        return response
+
+
+app.mount("/static", CachedStaticFiles(directory=static_dir), name="static")
 
 
 @app.get("/customer", include_in_schema=False)

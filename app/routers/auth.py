@@ -22,7 +22,7 @@ bearer = HTTPBearer(auto_error=False)
 owner_basic = HTTPBasic(auto_error=False, realm="FixHub owner")
 hasher = PasswordHasher()
 # Verify a hash even when the username does not exist.
-dummy_hash = hasher.hash(os.urandom(32))
+dummy_hash = "$argon2id$v=19$m=65536,t=3,p=4$wC98D9HSW+o2Wm494OjNfw$a+XIZqjs86CKxZCQnRmO2zTTKa6EiWgS183WwX6QLws"
 Db = Annotated[Session, Depends(get_db)]
 
 
@@ -147,7 +147,7 @@ def login(data: Login, db: Db):
         {"sub": str(user.id), "iss": "fixhub", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
         secret, algorithm="HS256",
     )
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "role": user.role}
 
 
 def current_user(db: Db, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):

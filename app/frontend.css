@@ -330,3 +330,24 @@ body:has(> .floating-call) { padding-block-end:calc(var(--bottom-bar-height) + 7
 .customer-dashboard-next h2 { margin:0; font-size:1.2rem; }
 .customer-dashboard-metric .dashboard-unavailable { font-size:.875rem; overflow-wrap:anywhere; }
 .cart-stock-warning { color:var(--tone-red-fg,#842029); font-size:.9rem; }
+
+@media (max-width:700px) {
+  body { font-size:.875rem; line-height:1.5; }
+  .portal h1, .customer-page-heading h1 { font-size:1.6rem; }
+  .panel h2, .account-dialog h2, .customer-repair-header h2 { font-size:1.05rem; }
+  .customer-dashboard-panels h2, .customer-dashboard-next h2 { font-size:1.05rem; }
+  .btn { --bs-btn-font-size:.8125rem; --bs-btn-padding-y:.375rem; --bs-btn-padding-x:.75rem; min-height:44px; }
+  .btn-close { min-height:44px; min-width:44px; }
+  label, .order-quantity, .customer-repair-plate { font-size:.8125rem; }
+  .form-control, .form-select { font-size:1rem; }
+  .status-label { font-size:.6875rem; padding:3px 6px; }
+  .rail .customer-nav .nav-group a { font-size:.8125rem; }
+  .customer-dashboard-metric strong { font-size:1.25rem; }
+  .dashboard-appointment-time { font-size:1rem; }
+  .part-name { font-size:.8125rem; }
+  .part-price .order-price { font-size:.9375rem; }
+  .part-purchase .btn { font-size:.75rem; }
+  .order-total .order-price { font-size:1.15rem; }
+  .call-trigger { font-size:.75rem; padding-inline:8px; }
+  .theme-toggle { font-size:.75rem; }
+}

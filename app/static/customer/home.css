@@ -88,3 +88,12 @@
   .home-portal-nav .home-nav a { min-height:44px; white-space:nowrap; }
   .home-portal-nav .home-nav a.customer-cart-link { display:none; }
 }
+
+@media (max-width:700px) {
+  .customer-home .home-hero h1 { font-size:2.2rem; line-height:1.08; }
+  .home-hero p { font-size:.9375rem; }
+  .home-info h2 { font-size:1.25rem; }
+  .home-nav a, .home-nav .btn { font-size:.8125rem; }
+  .account-heading h2 { font-size:1.1rem; }
+  .home-cta { padding:8px 14px; }
+}

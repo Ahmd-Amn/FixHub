@@ -666,7 +666,7 @@ function orderCard(order, selected = false) {
   const total = node("p", "", "order-price-row order-total");
   total.append(node("strong", "Order total"), node("strong", money.format(order.total_price), "order-price"));
   const actions = node("div", "", "actions order-actions");
-  if (canCheckout(order)) actions.append(button("Pay with Billplz sandbox", () => checkout(order.id), "btn-primary", "Opening checkout…"));
+  if (canCheckout(order)) actions.append(button("Pay", () => checkout(order.id), "btn-primary", "Opening checkout…"));
   if (order.order_status === "pending") {
     const edit = button("Edit order", () => editOrder(order, card), "btn-outline-primary");
     edit.dataset.editOrder = "";

@@ -1127,7 +1127,7 @@ form.onsubmit = async (event) => {
   notice("");
   try {
     const login = await api("/auth/login", "POST", data);
-    const user = await api("/auth/me", "GET", undefined, login.access_token);
+    const user = login.role ? login : await api("/auth/me", "GET", undefined, login.access_token);
     if (user.role !== "admin") throw new Error("Use a workshop admin account.");
     token = login.access_token;
     sessionStorage.setItem(tokenKey, token);

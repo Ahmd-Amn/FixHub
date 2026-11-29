@@ -177,3 +177,16 @@ a.overview-queue:is(:hover,:focus-visible) { background:var(--green-tint); color
 
 .admin-session-actions { display:flex; align-items:center; gap:6px; }
 .admin-topbar-actions:has(#admin-export:not([hidden])) .admin-session-actions { border-inline-start:1px solid var(--line); padding-inline-start:8px; }
+
+@media (max-width:700px) {
+  #admin-title { font-size:1.6rem; }
+  #admin-content h3 { font-size:1rem; }
+  .overview-sales h2, .overview-summary h2, .overview-layout h2 { font-size:1.05rem; }
+  .overview-queue { font-size:.8125rem; }
+  .sales-total { font-size:1.6rem; }
+  .overview-metrics dd { font-size:1.15rem; }
+  .overview-stock-count { font-size:1.35rem; }
+  .admin-key-details .order-price { font-size:1rem; }
+  .admin-photo h1 { font-size:1.6rem; }
+  .add-part-header h2 { font-size:1.1rem; }
+}

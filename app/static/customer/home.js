@@ -187,8 +187,12 @@ form.onsubmit = async (event) => {
       document.getElementById("account-continue").focus();
       return;
     }
-    const profile = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${result.access_token}` } });
-    if (!profile.ok || (await profile.json()).role !== "customer") {
+    let role = result.role;
+    if (!role) {
+      const profile = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${result.access_token}` } });
+      if (profile.ok) role = (await profile.json()).role;
+    }
+    if (role !== "customer") {
       throw new Error("Sign in with a customer account to open this dashboard.");
     }
     sessionStorage.setItem(tokenKey, result.access_token);
