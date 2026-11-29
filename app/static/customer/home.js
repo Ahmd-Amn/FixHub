@@ -1,4 +1,4 @@
-import { addMobileNavigation } from "../navigation.js?v=1";
+import { addMobileNavigation } from "../navigation.js?v=2";
 import { signOutCustomer, tokenKey } from "./session.js?v=4";
 
 const token = sessionStorage.getItem(tokenKey);
@@ -56,11 +56,8 @@ if (token) {
         nav.lastElementChild.append(actions);
         const portalNav = document.createElement("div");
         portalNav.className = "home-portal-nav";
-        const mobileCart = cartLink.cloneNode(true);
-        mobileCart.classList.add("home-mobile-cart");
-        mobileCart.removeAttribute("data-customer-entry");
         nav.before(portalNav);
-        portalNav.append(nav, mobileCart);
+        portalNav.append(nav);
         addMobileNavigation(nav);
       }
     })

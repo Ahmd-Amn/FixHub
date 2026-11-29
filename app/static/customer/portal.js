@@ -420,7 +420,7 @@ function showShop(user, allParts) {
   let cartFlight;
   function flyToCart(card) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const target = [...document.querySelectorAll(".rail .customer-cart-link")]
+    const target = [...document.querySelectorAll(".rail .customer-cart-link, .customer-mobile-nav a[href='/customer/cart']")]
       .map((link) => link.getBoundingClientRect())
       .find(({ width, height, top, bottom }) => width && height && top >= 0 && bottom <= innerHeight);
     if (!target) return;

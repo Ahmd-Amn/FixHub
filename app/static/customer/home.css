@@ -62,7 +62,6 @@
 .account-dialog .floating-call { position:static; margin-block-start:16px; }
 .account-dialog .call-options { position:static; width:100%; max-height:none; margin-block-start:10px; }
 
-.home-mobile-cart { display:none; }
 .home-portal-nav .nav-group { display:contents; }
 @media (width > 700px) {
   .home-nav a.customer-cart-link { display:grid; flex:none; background:var(--green-tint); color:var(--green); border-radius:var(--button-radius); }
@@ -82,11 +81,9 @@
   .customer-home .home-header { position:relative; z-index:6; }
   .customer-home .home-header:has(.home-portal-nav) { position:sticky; top:0; }
   .home-bar:has(.home-portal-nav) { grid-template-columns:minmax(0,1fr) auto; }
-  .home-portal-nav { display:contents; }
-  .home-portal-nav .home-mobile-cart { display:inline-flex; grid-area:1 / 2; }
-  .home-portal-nav .home-nav { display:block; grid-row:2; }
+  .home-portal-nav { grid-area:1 / 2; }
+  .home-portal-nav .home-nav { display:block; }
   .home-portal-nav .home-nav a { min-height:44px; white-space:nowrap; }
-  .home-portal-nav .home-nav a.customer-cart-link { display:none; }
 }
 
 @media (max-width:700px) {
