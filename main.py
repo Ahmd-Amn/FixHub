@@ -3,11 +3,12 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from app.routers import auth, bookings, inventory, notifications, orders, payments, repairs, reports, workshop_contact
+from app.routers import auth, bookings, dashboards, inventory, notifications, orders, payments, repairs, reports, workshop_contact
 
 
 app = FastAPI(title="FixHub API", version="1.0")
 app.include_router(auth.router)
+app.include_router(dashboards.router)
 app.include_router(bookings.router)
 app.include_router(repairs.router)
 app.include_router(inventory.router)

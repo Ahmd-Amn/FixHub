@@ -873,9 +873,15 @@ async function start() {
   const loading = document.getElementById("portal-loading");
   loading.classList.toggle("catalog-skeleton", page === "spare-parts");
   try {
-    const [user, ...data] = token
-      ? await Promise.all([api("/auth/me"), ...paths.map((path) => page === "dashboard" ? api(path).catch(() => null) : api(path))])
-      : [];
+    let user;
+    let data = [];
+    if (token && page === "dashboard") {
+      const dashboard = await api("/customer/dashboard");
+      user = dashboard.user;
+      data = [dashboard.bookings, dashboard.repairs, dashboard.orders];
+    } else if (token) {
+      [user, ...data] = await Promise.all([api("/auth/me"), ...paths.map((path) => api(path))]);
+    }
     if (user && !sessionStorage.getItem(tokenKey)) throw new Error("Your session has ended.");
     if (user?.role !== "customer") {
       content.replaceChildren(link("Sign in as a customer", login, "btn btn-primary"));

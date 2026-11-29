@@ -19,6 +19,7 @@ const pages = {
   notifications: ["Notifications", "Choose when the workshop receives Telegram repair reminders.", notificationSettings],
 };
 let loadVersion = 0;
+let initialOverview = null;
 const repairFilters = { vehicle: "", date: "" };
 let inventorySearch = "";
 const stockStatuses = [["out_of_stock", "Out of stock"], ["low_stock", "Low stock"]];
@@ -727,9 +728,9 @@ function salesCard() {
 
 async function overview(target) {
   const sales = salesCard();
-  const [bookings, repairs, orders, parts] = await Promise.all([
-    "/admin/bookings", "/admin/repairs", "/admin/orders", "/admin/spare-parts",
-  ].map((path) => api(path).catch(() => null)));
+  const pending = initialOverview;
+  initialOverview = null;
+  const { bookings, repairs, orders, parts } = await (pending ?? api("/admin/overview"));
   const bookingsById = new Map((bookings ?? []).map((booking) => [booking.id, booking]));
   const linkedBookings = new Set((repairs ?? []).map((repair) => repair.booking_id));
   const openRepairs = (repairs ?? []).filter((repair) => repair.repair_status !== "collected");
@@ -1164,7 +1165,10 @@ async function restorePortal() {
   startup.replaceChildren($("admin-loading").content.cloneNode(true));
   let user;
   try {
-    user = await api("/auth/me");
+    if (pageName === "overview") {
+      initialOverview = api("/admin/overview");
+      user = (await initialOverview).user;
+    } else user = await api("/auth/me");
   } catch (error) {
     if (!token) return;
     const problem = card("Could not verify your session");
