@@ -91,7 +91,21 @@ def billplz_request(method, path, data=None):
                                     allow_redirects=False)
         response.raise_for_status()
         result = response.json()
-    except (requests.RequestException, ValueError):
+    except requests.HTTPError as error:
+        status = error.response.status_code
+        logger.warning("Billplz sandbox %s returned HTTP %s", method, status)
+        details = {
+            401: "Billplz sandbox rejected the API key. Ask the workshop to check its payment settings.",
+            403: "Billplz sandbox denied access. Ask the workshop to check its payment settings.",
+            404: "Billplz sandbox could not find the bill or collection. Ask the workshop to check it.",
+            429: "Billplz sandbox is limiting requests. Check payment status again shortly.",
+        }
+        raise HTTPException(502, details.get(status, "Billplz sandbox returned an error. Check payment status before retrying.")) from None
+    except requests.JSONDecodeError:
+        logger.warning("Billplz sandbox %s returned invalid JSON", method)
+        raise HTTPException(502, "Billplz sandbox returned an unexpected response.") from None
+    except requests.RequestException as error:
+        logger.warning("Billplz sandbox %s failed with %s", method, type(error).__name__)
         raise HTTPException(502, "Could not reach Billplz sandbox. Check payment status before retrying.") from None
     if not isinstance(result, dict):
         raise HTTPException(502, "Billplz returned an unexpected response")
@@ -254,7 +268,14 @@ def confirm_payment(order_id: Identifier, db: Db, user: Customer):
         raise HTTPException(409, "Checkout needs reconciliation by the workshop")
     bill_id = payment.billplz_bill_id
     db.rollback()
-    bill = billplz_request("GET", f"bills/{bill_id}")
+    try:
+        bill = billplz_request("GET", f"bills/{bill_id}")
+    except HTTPException:
+        # A signed callback may have confirmed payment during the lookup.
+        latest = payment_status(order_id, db, user)
+        if latest.status != "pending":
+            return latest
+        raise
     order = db.get(Order, order_id, with_for_update=True)
     payment = db.get(Payment, order_id, with_for_update=True)
     if order is None or payment is None:

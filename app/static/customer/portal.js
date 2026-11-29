@@ -845,7 +845,7 @@ function showPaymentResult(payment) {
 
   const title = paid ? "Payment successful" : cancelled ? "Payment cancelled" : "Payment failed";
   const detail = paid ? "Your order is paid." : cancelled ? "This payment was cancelled."
-    : "You can try again using Continue payment.";
+    : "You can retry this payment.";
   message("", "info");
   const dialog = node("dialog", "", "account-dialog");
   dialog.setAttribute("aria-labelledby", "payment-result-title");
@@ -869,9 +869,27 @@ function showPaymentResult(payment) {
   heading.id = "payment-result-title";
   const description = node("p", detail);
   description.id = "payment-result-detail";
-  const close = button("Close", () => dialog.close());
+  const actions = node("div", "", "actions");
+  const close = button("Close", () => dialog.close(), paid || cancelled ? "btn-primary" : "btn-outline-secondary");
   close.autofocus = true;
-  dialog.append(icon, heading, description, close);
+  dialog.append(icon, heading, description);
+  if (payment.status === "pending" && payment.failed_attempt) {
+    const errorNotice = node("p", "", "alert alert-danger");
+    errorNotice.setAttribute("role", "alert");
+    errorNotice.hidden = true;
+    dialog.append(errorNotice);
+    actions.append(button("Retry payment", async () => {
+      errorNotice.hidden = true;
+      try {
+        await checkout(payment.order_id);
+      } catch (error) {
+        errorNotice.textContent = error.message;
+        errorNotice.hidden = false;
+      }
+    }, "btn-primary", "Opening checkout…"));
+  }
+  actions.append(close);
+  dialog.append(actions);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
   dialog.showModal();
