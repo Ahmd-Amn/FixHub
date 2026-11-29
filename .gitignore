@@ -17,7 +17,7 @@ htmlcov/
 # Python Virtual Environments
 bin/
 lib/
-lib64/
+/lib64
 include/
 share/
 pyvenv.cfg
