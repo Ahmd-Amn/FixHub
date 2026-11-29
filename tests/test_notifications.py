@@ -84,6 +84,7 @@ class NotificationTest(unittest.TestCase):
                                  {"sent": 1, "failed": 0, "uncertain": 0})
                 self.assertEqual(send_repair_reminders(db, config, workshop_day)["sent"], 0)
                 self.assertEqual(send.call_count, 3)
+                send.assert_called_with(config, "FixHub reminder: Repair for ABC123, Proton Saga has not been updated today.")
             entries = db.scalars(select(Notification).order_by(Notification.repair_id)).all()
             self.assertEqual([(entry.repair_id, entry.status, entry.reminder_date) for entry in entries],
                              [(1, "sent", date(2027, 1, 2)), (5, "uncertain", date(2027, 1, 2))])

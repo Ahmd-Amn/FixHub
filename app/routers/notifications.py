@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.database import Base
 from app.routers.auth import Db
-from app.routers.bookings import Admin
+from app.routers.bookings import Admin, Booking
 from app.routers.repairs import Repair, id_type
 
 router = APIRouter(prefix="/api/admin/notifications", tags=["notifications"])
@@ -110,15 +110,18 @@ def send_telegram(config: tuple[str, str], message: str):
     return "uncertain"
 
 
-def send_repair_reminders(db: Session, config: tuple[str, str], now: datetime | None = None):
+def send_repair_reminders(db: Session, config: tuple[str, str], now: datetime | None = None, *, only_repair_id: int | None = None):
     workshop_now = (now or datetime.now(timezone.utc)).astimezone(WORKSHOP_TIMEZONE)
     midnight = workshop_now.replace(hour=0, minute=0, second=0, microsecond=0)
     # Repair DATETIME values use the database session clock. Translate local midnight to that clock.
     cutoff = db.scalar(select(func.now())) - (workshop_now - midnight)
     reminder_date = workshop_now.date()
-    repair_ids = db.scalars(select(Repair.id).where(
+    eligible = select(Repair.id).where(
         Repair.last_updated_at < cutoff, Repair.repair_status.not_in(TERMINAL_STATUSES),
-    ).order_by(Repair.id)).all()
+    )
+    if only_repair_id is not None:
+        eligible = eligible.where(Repair.id == only_repair_id)
+    repair_ids = db.scalars(eligible.order_by(Repair.id)).all()
     db.rollback()
     counts = {"sent": 0, "failed": 0, "uncertain": 0}
     for repair_id in repair_ids:
@@ -133,12 +136,15 @@ def send_repair_reminders(db: Session, config: tuple[str, str], now: datetime | 
             ).with_for_update())
             if entry is not None and entry.status != "failed":
                 continue
-            message = f"FixHub reminder: Repair for booking #{repair.booking_id} has not been updated today."
+            booking = db.get(Booking, repair.booking_id)
+            vehicle = f"{booking.plate_number}, {booking.car_brand} {booking.car_model}"
+            message = f"FixHub reminder: Repair for {vehicle} has not been updated today."
             if entry is None:
                 entry = Notification(repair_id=repair_id, channel="telegram", reminder_date=reminder_date,
                                      message=message, status="sending")
                 db.add(entry)
             else:
+                entry.message = message
                 entry.status = "sending"
             db.flush()
             entry_id = entry.id
