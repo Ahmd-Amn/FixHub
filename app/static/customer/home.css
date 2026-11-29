@@ -23,9 +23,6 @@
 .home-info h2 { font-size:clamp(1.45rem,2.5vw,2rem); font-weight:750; letter-spacing:-.025em; }
 .home-info p { max-width:49ch; color:var(--muted); }
 .home-info a { color:var(--green); font-weight:650; text-underline-offset:4px; }
-.home-footer { border-top:1px solid var(--line); padding-block:16px; background:#f4eddf; font-weight:650; }
-.home-footer .home-wrap { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 24px; }
-.home-footer a { display:inline-flex; align-items:center; min-height:44px; color:var(--green); text-underline-offset:4px; }
 @media (max-width:1023px) {
   .home-bar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px 8px; min-height:64px; padding-block:8px; }
   .home-bar > .brand { grid-area:1 / 1; justify-self:start; }

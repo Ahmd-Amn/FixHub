@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f5f5ef">
   <title>FixHub · Workshop bookings</title>
   <script src="/static/theme.js?v=4"></script>
-  <link rel="stylesheet" href="/static/fixhub.css?v=21">
+  <link rel="stylesheet" href="/static/fixhub.css?v=22">
   <link rel="stylesheet" href="/static/customer/home.css?v=8">
 </head>
 <body class="customer-home">
@@ -18,8 +18,6 @@
       <a class="brand" href="/customer"><img src="/static/logo.svg" alt="FixHub" width="116" height="58"></a>
       <div class="customer-controls" id="customer-controls">
         <nav aria-label="Customer homepage" class="home-nav">
-          <a href="#about">About</a>
-          <a href="#contact">Contact</a>
           <a href="/customer/dashboard" data-customer-entry class="btn btn-primary" id="home-account">Log in</a>
           <a class="customer-cart-link" href="/customer/cart" data-customer-entry aria-label="Open cart"><span class="cart-link-label">Cart</span></a>
         </nav>
@@ -44,16 +42,14 @@
     <div class="home-wrap home-info">
       <section id="about">
         <h2>About FixHub</h2>
-        <p>Choose a preferred date and time, tell us what needs attention, and send your request. The workshop will review it before confirming your appointment.</p>
+        <p>Use FixHub to book a workshop visit, follow your vehicle’s repair, and order spare parts. Your dashboard keeps appointments, repair updates, and orders in one place.</p>
       </section>
       <section id="contact">
         <h2>Contact the workshop</h2>
-        <p>Include any questions about your repair in the booking request. Check your booking for the workshop’s response and notes.</p>
-        <a href="/customer/bookings" data-customer-entry>Open your booking workspace</a>
+        <p>Have a question about a booking, repair, or order? Select the <strong>Contact</strong> button at the bottom right to see how to reach the workshop.</p>
       </section>
     </div>
   </main>
-  <footer class="home-footer"><div class="home-wrap"><a href="/customer" aria-label="FixHub homepage">FixHub</a><a href="#contact">Contact the workshop</a></div></footer>
   <dialog id="account-dialog" aria-labelledby="account-title" class="account-dialog">
     <div class="account-heading">
       <h2 id="account-title">Sign in to FixHub</h2>
@@ -110,5 +106,6 @@
       <noscript>Enable JavaScript to load the workshop’s contact options.</noscript>
     </div>
   </details>
+  <footer class="site-footer">© 2026 FixHub</footer>
 </body>
 </html>

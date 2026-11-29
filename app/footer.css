@@ -1,0 +1,20 @@
+:root {
+  --footer-height: calc(1.75rem + env(safe-area-inset-bottom));
+  scroll-padding-block-end: var(--footer-height);
+}
+
+.site-footer {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  display: grid;
+  place-items: center;
+  min-height: var(--footer-height);
+  padding: 2px 12px calc(2px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  text-align: center;
+}
