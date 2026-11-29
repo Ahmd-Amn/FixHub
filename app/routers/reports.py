@@ -4,7 +4,6 @@ from io import BytesIO
 
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
-from xlsxwriter import Workbook
 
 from app.routers.auth import Db, User
 from app.routers.bookings import Admin, Booking
@@ -19,6 +18,8 @@ EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 @router.get("/report.xlsx")
 def export_report(db: Db, admin: Admin):
+    from xlsxwriter import Workbook
+
     created = datetime.now(WORKSHOP_TIME)
     data = BytesIO()
     with Workbook(data, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False}) as book:

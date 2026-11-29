@@ -16,6 +16,10 @@ if (token) {
   navLoading.hidden = false;
   fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } })
     .then(async (response) => {
+      if (response.status === 401) {
+        signOutCustomer(loginRequest === "cart" ? "/customer?login=cart" : "/customer?login=1");
+        return;
+      }
       if (response.ok && (await response.json()).role === "customer") {
         customer = true;
         const brand = document.querySelector(".home-header .brand");

@@ -37,15 +37,20 @@ class CachedStaticFiles(StaticFiles):
 app.mount("/static", CachedStaticFiles(directory=static_dir), name="static")
 
 
+def public_page(path):
+    # These files are identical for every visitor. Account data comes from authenticated APIs.
+    return FileResponse(static_dir / path, headers={"Vercel-CDN-Cache-Control": "public, s-maxage=300"})
+
+
 @app.get("/customer", include_in_schema=False)
 def customer_home():
-    return FileResponse(static_dir / "customer" / "index.html")
+    return public_page("customer/index.html")
 
 
 @app.get("/workspace", include_in_schema=False)
 @app.get("/customer/bookings", include_in_schema=False)
 def customer_workspace():
-    return FileResponse(static_dir / "customer" / "bookings.html")
+    return public_page("customer/bookings.html")
 
 
 
@@ -57,7 +62,7 @@ def customer_workspace():
 @app.get("/customer/payments", include_in_schema=False)
 @app.get("/customer/profile", include_in_schema=False)
 def customer_portal():
-    return FileResponse(static_dir / "customer" / "portal.html")
+    return public_page("customer/portal.html")
 
 
 @app.get("/admin", include_in_schema=False)
@@ -71,7 +76,7 @@ def customer_portal():
 @app.get("/admin/notifications", include_in_schema=False)
 @app.get("/admin/workshop-contact", include_in_schema=False)
 def admin_portal():
-    return FileResponse(static_dir / "admin" / "index.html")
+    return public_page("admin/index.html")
 
 
 @app.get("/regAdmin", dependencies=[Depends(auth.require_owner)], include_in_schema=False)

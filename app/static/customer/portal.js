@@ -3,6 +3,7 @@ import { floatingFilter } from "../filter.js";
 
 const token = sessionStorage.getItem(tokenKey);
 const page = location.pathname.split("/").at(-1);
+const login = page === "cart" ? "/customer?login=cart" : "/customer?login=1";
 const content = document.getElementById("portal-content");
 const notice = document.getElementById("portal-notice");
 const money = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
@@ -80,7 +81,7 @@ async function api(path, body, { missing = false, method = body === undefined ? 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 401) {
-    sessionStorage.removeItem(tokenKey);
+    if (sessionStorage.getItem(tokenKey)) signOutCustomer(login);
     throw new Error("Your session has ended. Sign in again to continue.");
   }
   if (missing && response.status === 404) return null;
@@ -906,7 +907,6 @@ async function start() {
     navLink.setAttribute("aria-current", "page");
   }
   const controls = document.getElementById("customer-controls");
-  const login = page === "cart" ? "/customer?login=cart" : "/customer?login=1";
   const loading = document.getElementById("portal-loading");
   loading.classList.toggle("catalog-skeleton", page === "spare-parts");
   try {
@@ -921,19 +921,18 @@ async function start() {
     }
     if (user && !sessionStorage.getItem(tokenKey)) throw new Error("Your session has ended.");
     if (user?.role !== "customer") {
-      content.replaceChildren(link("Sign in as a customer", login, "btn btn-primary"));
+      signOutCustomer(login);
       return;
     }
     controls.hidden = false;
     content.replaceChildren();
     await render(user, ...data);
   } catch (error) {
+    if (token && !sessionStorage.getItem(tokenKey)) return;
     content.replaceChildren();
     const problem = panel("Could not load this page");
     problem.append(node("p", error.message, "secondary"));
-    problem.append(token && !sessionStorage.getItem(tokenKey)
-      ? link("Sign in again", login, "btn btn-primary")
-      : button("Retry", () => location.reload(), "btn-outline-secondary"));
+    problem.append(button("Retry", () => location.reload(), "btn-outline-secondary"));
     content.append(problem);
   } finally {
     loading.remove();
