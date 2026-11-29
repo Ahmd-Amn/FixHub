@@ -1,0 +1,23 @@
+[project]
+name = "fixhub"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]>=0.163.1",
+    "httpx>=0.28.1",
+    "pwdlib[argon2]>=0.4.2",
+    "pyjwt>=2.15.1",
+    "pymysql>=1.2.4",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.8",
+    "stripe>=17.0.0",
+]
+
+[project.scripts]
+fixhub = "fixhub:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Development Secrets
 .env
 .env.*
@@ -41,3 +42,13 @@ db.sqlite3
 
 node_modules/
 /uploads/
+=======
+.env
+.venv/
+__pycache__/
+.vscode/
+Project requirement plan/
+
+
+
+>>>>>>> FixHub/main
