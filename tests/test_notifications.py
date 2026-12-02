@@ -17,6 +17,18 @@ from main import app
 
 
 class NotificationTest(unittest.TestCase):
+    def test_scheduler_requires_secret(self):
+        from fastapi import HTTPException
+        from app.routers.notifications import run_scheduled
+        with patch.dict("os.environ", CRON_SECRET="private"):
+            with self.assertRaises(HTTPException) as rejected:
+                run_scheduled(None, None)
+            self.assertEqual(rejected.exception.status_code, 401)
+            from unittest.mock import Mock
+            db = Mock()
+            db.get.return_value = None
+            self.assertEqual(run_scheduled(db, "Bearer private"), {"status": "not_due"})
+
     def test_admin_schedule_and_kuala_lumpur_weekdays(self):
         engine = create_engine("sqlite://", poolclass=StaticPool,
                                connect_args={"check_same_thread": False})

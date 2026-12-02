@@ -1,3 +1,4 @@
+import hmac
 import os
 import re
 from datetime import date, datetime, timezone
@@ -5,7 +6,7 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 import requests
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import JSON, Date, ForeignKey, SmallInteger, String, Text, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -157,6 +158,24 @@ def send_repair_reminders(db: Session, config: tuple[str, str], now: datetime | 
             if outcome == "sent":
                 entry.sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
         counts[outcome] += 1
+    return counts
+
+
+@router.post("/run-scheduled")
+def run_scheduled(db: Db, authorization: str | None = Header(default=None)):
+    secret = os.getenv("CRON_SECRET")
+    if not secret or not hmac.compare_digest((authorization or "").encode(), f"Bearer {secret}".encode()):
+        raise HTTPException(401, "Invalid scheduler credentials.")
+    now = datetime.now(timezone.utc)
+    if not schedule_due(db.get(ReminderSchedule, 1), now):
+        return {"status": "not_due"}
+    try:
+        config = telegram_config()
+    except ValueError as error:
+        raise HTTPException(503, str(error)) from None
+    counts = send_repair_reminders(db, config, now)
+    if counts["failed"] or counts["uncertain"]:
+        raise HTTPException(502, counts)
     return counts
 
 
